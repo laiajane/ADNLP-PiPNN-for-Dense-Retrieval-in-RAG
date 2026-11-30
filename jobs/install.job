@@ -1,0 +1,41 @@
+#!/bin/bash
+#SBATCH --job-name=adnlp-install
+#SBATCH --partition=cores
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=1
+#SBATCH --mem=8G
+#SBATCH --time=02:00:00
+#SBATCH --output=logs/install-%j.out
+
+set -euo pipefail
+
+export TMPDIR="$HOME/tmp"
+export TMP_DIR="$TMPDIR"
+export TMP="$TMPDIR"
+export TEMP="$TMPDIR"
+export OMP_NUM_THREADS=1
+export MKL_NUM_THREADS=1
+
+cd "$SLURM_SUBMIT_DIR"
+
+module load Anaconda3/2024.06-1
+source .venv/bin/activate
+
+python -m pip install torch==2.5.1 \
+  --index-url https://download.pytorch.org/whl/cu121
+
+python -m pip install sentence-transformers==3.4.1 \
+  transformers==4.48.3
+
+python - <<'PY'
+import torch
+import sentence_transformers
+
+print("PyTorch:", torch.__version__)
+print("Sentence Transformers:", sentence_transformers.__version__)
+print("Library imports succeeded.")
+PY
+
+python -m pip check
+python -m pip freeze > requirements-hpc.txt

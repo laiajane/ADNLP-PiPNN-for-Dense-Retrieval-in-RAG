@@ -1,0 +1,90 @@
+#!/bin/bash
+#SBATCH --job-name=msmarco-verify
+#SBATCH --partition=cores
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=1
+#SBATCH --mem=4G
+#SBATCH --time=00:30:00
+#SBATCH --output=logs/msmarco-verify-%j.out
+
+set -euo pipefail
+export TMPDIR="$HOME/tmp"
+export TMP_DIR="$TMPDIR"
+export TMP="$TMPDIR"
+export TEMP="$TMPDIR"
+mkdir -p "$TMPDIR"
+cd "${SLURM_SUBMIT_DIR:?Submit from the project root}"
+module load Anaconda3/2024.06-1
+
+# Stream the archives without extracting the full collection to disk.
+python -u - <<'PYTHON'
+import tarfile
+from pathlib import Path
+
+root = Path("data/msmarco")
+relevant_passages = set()
+labeled_queries = set()
+judgment_count = 0
+with (root / "qrels.dev.tsv").open() as stream:
+    for line_number, line in enumerate(stream, 1):
+        fields = line.split()
+        if len(fields) != 4:
+            raise ValueError(f"Invalid qrels row {line_number}")
+        query_id, _, passage_id, relevance = fields
+        int(relevance)
+        labeled_queries.add(query_id)
+        relevant_passages.add(passage_id)
+        judgment_count += 1
+print(f"Development judgments: {judgment_count:,}")
+print(f"Queries with judgments: {len(labeled_queries):,}")
+
+query_ids = set()
+with tarfile.open(root / "queries.tar.gz", "r|gz") as archive:
+    for member in archive:
+        if not member.isfile():
+            continue
+        print(f"Query archive member: {member.name}")
+        if not member.name.endswith(".tsv"):
+            continue
+        with archive.extractfile(member) as stream:
+            for raw_line in stream:
+                query_id, separator, text = raw_line.decode("utf-8").rstrip("\r\n").partition("\t")
+                if not separator or not text.strip():
+                    raise ValueError(f"Invalid query row in {member.name}")
+                query_ids.add(query_id)
+missing_queries = labeled_queries - query_ids
+if missing_queries:
+    raise ValueError(f"Missing labeled queries: {len(missing_queries)}")
+print(f"Unique query IDs in query archive: {len(query_ids):,}")
+
+missing_passages = relevant_passages.copy()
+passage_count = 0
+collection_members = 0
+with tarfile.open(root / "collection.tar.gz", "r|gz") as archive:
+    for member in archive:
+        if not member.isfile():
+            continue
+        print(f"Collection archive member: {member.name} ({member.size:,} bytes)")
+        if Path(member.name).name != "collection.tsv":
+            continue
+        collection_members += 1
+        with archive.extractfile(member) as stream:
+            for raw_line in stream:
+                passage_id, separator, text = raw_line.decode("utf-8").rstrip("\r\n").partition("\t")
+                if not separator or not text.strip():
+                    raise ValueError(f"Invalid passage row {passage_count + 1}")
+                passage_count += 1
+                missing_passages.discard(passage_id)
+                if passage_count % 1_000_000 == 0:
+                    print(f"Checked {passage_count:,} passages")
+if collection_members != 1:
+    raise ValueError(f"Expected one collection.tsv, found {collection_members}")
+if passage_count != 8_841_823:
+    raise ValueError(f"Expected 8,841,823 passages, found {passage_count:,}")
+if missing_passages:
+    raise ValueError(f"Missing labeled passages: {len(missing_passages)}")
+print(f"Verified {passage_count:,} passages.")
+print("All development query and passage references were found.")
+print("MS MARCO verification completed.")
+PYTHON

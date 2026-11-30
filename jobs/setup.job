@@ -1,0 +1,51 @@
+#!/bin/bash
+#SBATCH --job-name=adnlp-setup
+#SBATCH --partition=cores
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=1
+#SBATCH --mem=8G
+#SBATCH --time=00:30:00
+#SBATCH --output=logs/setup-%j.out
+
+set -euo pipefail
+
+export TMPDIR="$HOME/tmp"
+export TMP_DIR="$TMPDIR"
+export TMP="$TMPDIR"
+export TEMP="$TMPDIR"
+mkdir -p "$TMPDIR"
+
+cd "$SLURM_SUBMIT_DIR"
+
+module load Anaconda3/2024.06-1
+
+python -m venv .venv
+source .venv/bin/activate
+python --version
+
+curl --fail --location --retry 3 \
+  https://public.ukp.informatik.tu-darmstadt.de/thakur/BEIR/datasets/scifact.zip \
+  --output data/scifact.zip
+
+python - <<'PY'
+from pathlib import Path
+from zipfile import ZipFile
+
+with ZipFile("data/scifact.zip") as archive:
+    archive.extractall("data")
+
+corpus = Path("data/scifact/corpus.jsonl")
+queries = Path("data/scifact/queries.jsonl")
+judgments = Path("data/scifact/qrels/test.tsv")
+
+for path in (corpus, queries, judgments):
+    if not path.is_file():
+        raise FileNotFoundError(path)
+    print(f"Found {path}")
+
+with corpus.open() as stream:
+    print(f"Corpus contains {sum(1 for _ in stream)} documents")
+
+print("Setup and SciFact download completed.")
+PY

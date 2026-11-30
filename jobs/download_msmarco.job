@@ -1,0 +1,46 @@
+#!/bin/bash
+#SBATCH --job-name=msmarco-download
+#SBATCH --partition=cores
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=1
+#SBATCH --mem=4G
+#SBATCH --time=02:00:00
+#SBATCH --output=logs/msmarco-download-%j.out
+
+set -euo pipefail
+
+export TMPDIR="$HOME/tmp"
+export TMP_DIR="$TMPDIR"
+export TMP="$TMPDIR"
+export TEMP="$TMPDIR"
+mkdir -p "$TMPDIR"
+
+# Submit from the project root after creating the logs directory.
+cd "${SLURM_SUBMIT_DIR:?Submit this script with sbatch}"
+mkdir -p data/msmarco
+
+# Official Microsoft passage-ranking downloads.
+base_url="https://msmarco-gkbqakfehxgtezgg.b01.azurefd.net/msmarcoranking"
+
+for filename in collection.tar.gz queries.tar.gz qrels.dev.tsv; do
+    destination="data/msmarco/$filename"
+    if [[ ! -f "$destination" ]]; then
+        echo "Downloading $filename"
+        curl --fail --location --retry 3 --connect-timeout 30 \
+            --continue-at - "$base_url/$filename" \
+            --output "$destination.part"
+        if [[ "$filename" == *.gz ]]; then
+            gzip -t "$destination.part"
+        fi
+        test -s "$destination.part"
+        mv "$destination.part" "$destination"
+    else
+        echo "Already downloaded: $filename"
+    fi
+done
+
+# Leave archives compressed for the subsequent data preparation step.
+ls -lh data/msmarco/collection.tar.gz data/msmarco/queries.tar.gz \
+    data/msmarco/qrels.dev.tsv
+echo "MS MARCO downloads completed."

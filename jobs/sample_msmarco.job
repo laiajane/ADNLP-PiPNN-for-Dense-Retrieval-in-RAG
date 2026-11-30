@@ -1,0 +1,23 @@
+#!/bin/bash
+#SBATCH --job-name=msmarco-sample
+#SBATCH --partition=cores
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=1
+#SBATCH --mem=8G
+#SBATCH --time=01:00:00
+#SBATCH --output=logs/msmarco-sample-%j.out
+
+set -euo pipefail
+export TMPDIR="$HOME/tmp"
+export TMP_DIR="$TMPDIR"
+export TMP="$TMPDIR"
+export TEMP="$TMPDIR"
+mkdir -p "$TMPDIR"
+cd "${SLURM_SUBMIT_DIR:?Submit from the project root}"
+module load Anaconda3/2024.06-1
+
+# Prevent simultaneous sampling jobs from writing the same outputs.
+exec 9>data/msmarco/sampling.lock
+flock -n 9 || { echo "Another sampling job is running"; exit 1; }
+python -u scripts/sample_msmarco.py --seed 42

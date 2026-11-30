@@ -1,0 +1,30 @@
+#!/bin/bash
+#SBATCH --job-name=adnlp-gpu-check
+#SBATCH --partition=scavenge
+#SBATCH --gres=gpu:rtx2070:1
+#SBATCH --nodelist=desktop6
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=2
+#SBATCH --mem=8G
+#SBATCH --time=00:45:00
+#SBATCH --output=logs/gpu-check-%j.out
+
+set -euo pipefail
+export TMPDIR="$HOME/tmp"
+export TMP_DIR="$TMPDIR"
+export TMP="$TMPDIR"
+export TEMP="$TMPDIR"
+export OMP_NUM_THREADS=2
+export MKL_NUM_THREADS=2
+export TOKENIZERS_PARALLELISM=false
+export HF_HOME="$HOME/adnlp/cache/huggingface"
+mkdir -p "$TMPDIR" "$HF_HOME"
+cd "${SLURM_SUBMIT_DIR:?Submit from the project root}"
+module load Anaconda3/2024.02-1
+source .venv-gpu/bin/activate
+
+hostname
+nvidia-smi
+python -m pip check
+python -u scripts/check_gpu.py

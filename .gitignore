@@ -1,0 +1,11 @@
+
+# Generated HPC data and environments
+/data/
+/embeddings/
+/logs/
+/cache/
+/.venv/
+/.venv-gpu/
+__pycache__/
+*.pyc
+.DS_Store

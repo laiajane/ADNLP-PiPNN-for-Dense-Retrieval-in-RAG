@@ -6,9 +6,9 @@ SciFact and MS MARCO downloads, MS MARCO verification, and sample creation succe
 
 ## Connect and upload
 
-Edit files locally in VS Code. Connect using ITU Wi-Fi or the ITU VPN. Use Terminal SSH for HPC access. Submit installations, downloads, data processing, and model execution through SLURM. The course slides prohibit VS Code Remote SSH on the main login node.
+Use Terminal SSH for HPC access. Submit installations, downloads, data processing, and model execution through SLURM. The course slides prohibit VS Code Remote SSH on the main login node.
 
-On your Mac, replace `YOUR_USER` with your own ITU username. Run from this repository's root.
+Replace `YOUR_USER` with your own ITU username. Run from this repository's root.
 
 ```bash
 ssh YOUR_USER@hpc.itu.dk 'mkdir -p "$HOME/adnlp/jobs" "$HOME/adnlp/scripts" "$HOME/adnlp/logs" "$HOME/adnlp/data" "$HOME/adnlp/embeddings" "$HOME/tmp"'
@@ -63,7 +63,7 @@ Use a suitable start date for the job being inspected. `PD (Priority)` means que
 
 ## Data and access
 
-Laia's existing data is under `/home/s25266/adnlp/data/`. Group access has not been configured. Colleagues can use the scripts to create their own copies, or the group can request shared storage from HPC support.
+Each group member uses their own HPC account and runs the setup scripts to create their own data and environment under `~/adnlp`. Laia's existing copy is under `/home/s25266/adnlp/data/`. Uploading scripts to Git provides the instructions for recreating the data and environment.
 
 - `data/scifact/` contains the corpus, queries, and relevance judgments.
 - `data/msmarco/` contains the compressed passage/query archives and dev judgments.

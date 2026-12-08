@@ -29,6 +29,7 @@ On the HPC, submit all jobs from `~/adnlp`. The `logs` folder must exist before 
 | `jobs/sample_msmarco.job` | Runs `scripts/sample_msmarco.py` to create reproducible subsets. Ends with `Sampling completed` and the output path. |
 | `jobs/install_gpu.job` | Creates `.venv-gpu` and installs libraries on `cn18` using a CPU allocation. Ends with successful imports and `No broken requirements found.` |
 | `jobs/check_gpu.job` | Requests one RTX 2070 GPU on `desktop6`, downloads/caches E5 and BGE, and checks example vectors. Ends with `GPU and both embedder checks completed successfully.` |
+| `scripts/retrieve.py` | Shared helpers that embed one question with the right prefix and run a top k search against a PiPNN index or an hnswlib index, returning the same passage id and score pairs for either one. Run directly with `python scripts/retrieve.py`, it performs a synthetic self check with no network access and prints the top results from both index types if hnswlib is installed. |
 
 For a fresh account, use the following order, waiting between dependent steps.
 

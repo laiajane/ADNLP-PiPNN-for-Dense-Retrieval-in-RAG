@@ -30,6 +30,9 @@ On the HPC, submit all jobs from `~/adnlp`. The `logs` folder must exist before 
 | `jobs/install_gpu.job` | Creates `.venv-gpu` and installs libraries on `cn18` using a CPU allocation. Ends with successful imports and `No broken requirements found.` |
 | `jobs/check_gpu.job` | Requests one RTX 2070 GPU on `desktop6`, downloads/caches E5 and BGE, and checks example vectors. Ends with `GPU and both embedder checks completed successfully.` |
 | `scripts/retrieve.py` | Shared helpers that embed one question with the right prefix and run a top k search against a PiPNN index or an hnswlib index, returning the same passage id and score pairs for either one. Run directly with `python scripts/retrieve.py`, it performs a synthetic self check with no network access and prints the top results from both index types if hnswlib is installed. |
+| `scripts/embed_corpus.py` | Embeds a corpus or query file with E5 small or BGE base, picks the passage or query prefix from the kind flag, and writes a npy embeddings file plus a matching ids json file in file order. Ends with `Embedding completed successfully.` |
+| `scripts/evaluate_scifact.py` | Builds a PiPNN index and an HNSW index from SciFact corpus embeddings, embeds each SciFact test query live, and reports recall at 10 and nDCG at 10 for both indexes, saving the numbers to a results file without erasing the other embedding model's row. Ends with `Evaluation completed successfully.` |
+| `scripts/inspect_scifact_disagreements.py` | Builds the same two SciFact indexes, finds test queries where only one index retrieves a relevant passage, samples a handful of them, and asks `HuggingFaceTB/SmolLM2-1.7B-Instruct` to answer each one grounded first in PiPNN's passages and then in HNSW's passages, saving both answers to a json file for reading. Ends with `Disagreement inspection completed successfully.` |
 
 For a fresh account, use the following order, waiting between dependent steps.
 
@@ -85,6 +88,40 @@ Both models have a 512-token input limit. Normalize vectors. Within each model e
 GPU model downloads are cached in `~/adnlp/cache/huggingface`. Installed GPU package versions are saved on HPC in `requirements-hpc-gpu.txt`. The repository's `requirements-hpc.txt` records the earlier CPU environment.
 
 Commit scripts, instructions, and version records. Exclude datasets, environments (`.venv` and `.venv-gpu`), caches, logs, embeddings, and incomplete sampling directories from Git.
+
+## Running the real datasets
+
+Use `scripts/embed_corpus.py` to turn a dataset file into real vectors before comparing PiPNN and HNSW on it with `scripts/compare_hnsw.py`. Pass `--model bge` instead of `--model e5` to repeat any of these for the other embedder. A `--n` larger than the file's row count is safe, the loader simply keeps every row that is actually there. SciFact already sits under `data/scifact/` once `jobs/setup.job` has run.
+
+The 100000 passage MS MARCO sample:
+
+```bash
+python scripts/embed_corpus.py --input data/msmarco/samples/100000/collection.tsv --output data/msmarco/samples/100000/corpus_e5.npy --kind corpus --model e5
+python scripts/embed_corpus.py --input data/msmarco/samples/100000/queries.tsv --output data/msmarco/samples/100000/queries_e5.npy --kind queries --model e5
+python scripts/compare_hnsw.py --data data/msmarco/samples/100000/corpus_e5.npy --queries-file data/msmarco/samples/100000/queries_e5.npy --n 100000 --csv scripts/compare_hnsw_msmarco_100000_e5.csv
+```
+
+The 500000 passage MS MARCO sample, the same two embedding steps and:
+
+```bash
+python scripts/compare_hnsw.py --data data/msmarco/samples/500000/corpus_e5.npy --queries-file data/msmarco/samples/500000/queries_e5.npy --n 500000 --csv scripts/compare_hnsw_msmarco_500000_e5.csv
+```
+
+The 1000000 passage MS MARCO sample, the same two embedding steps and:
+
+```bash
+python scripts/compare_hnsw.py --data data/msmarco/samples/1000000/corpus_e5.npy --queries-file data/msmarco/samples/1000000/queries_e5.npy --n 1000000 --csv scripts/compare_hnsw_msmarco_1000000_e5.csv
+```
+
+SciFact:
+
+```bash
+python scripts/embed_corpus.py --input data/scifact/corpus.jsonl --output data/scifact/corpus_e5.npy --kind corpus --model e5
+python scripts/embed_corpus.py --input data/scifact/queries.jsonl --output data/scifact/queries_e5.npy --kind queries --model e5
+python scripts/compare_hnsw.py --data data/scifact/corpus_e5.npy --queries-file data/scifact/queries_e5.npy --n 1000000 --csv scripts/compare_hnsw_scifact_e5.csv
+python scripts/evaluate_scifact.py --model e5
+python scripts/inspect_scifact_disagreements.py --model e5
+```
 
 ## Run your own Python script
 

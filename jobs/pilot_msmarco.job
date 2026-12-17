@@ -1,0 +1,110 @@
+#!/bin/bash
+#SBATCH --job-name=msmarco-pilot
+#SBATCH --partition=scavenge
+#SBATCH --nodelist=desktop6
+#SBATCH --gres=gpu:rtx2070:1
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=2
+#SBATCH --mem=16G
+#SBATCH --time=02:00:00
+#SBATCH --output=logs/msmarco-pilot-%j.out
+
+set -euo pipefail
+export TMPDIR="$HOME/tmp"
+export TMP_DIR="$TMPDIR"
+export TMP="$TMPDIR"
+export TEMP="$TMPDIR"
+export OMP_NUM_THREADS="$SLURM_CPUS_PER_TASK"
+export MKL_NUM_THREADS="$SLURM_CPUS_PER_TASK"
+export OPENBLAS_NUM_THREADS="$SLURM_CPUS_PER_TASK"
+export TOKENIZERS_PARALLELISM=false
+export HF_HOME="$HOME/adnlp/cache/huggingface"
+mkdir -p "$TMPDIR" "$HF_HOME"
+cd "${SLURM_SUBMIT_DIR:?Submit from the project root}"
+module load Anaconda3/2024.02-1
+source .venv-gpu/bin/activate
+
+python -m pip check
+python -m unittest discover -s scripts -p 'test_retrieval_metrics.py' -v
+python -c 'import hnswlib, torch; assert torch.cuda.is_available(), "CUDA GPU unavailable"'
+test -x /usr/bin/time
+hostname
+nvidia-smi
+
+sample="data/msmarco/samples/100000"
+corpus="embeddings/msmarco_100000_e5.npy"
+ids="embeddings/msmarco_100000_e5_ids.json"
+resources="results/msmarco_pilot/resources/$SLURM_JOB_ID"
+mkdir -p embeddings "$resources"
+
+# Protect this embedding pair from concurrent preparation.
+exec 9>embeddings/msmarco_100000_e5.lock
+flock -n 9 || { echo "Another job is using this embedding pair"; exit 1; }
+
+python -u - <<'PY'
+from pathlib import Path
+root = Path("data/msmarco/samples/100000")
+for name in ("collection.tsv", "queries.tsv", "qrels.tsv"):
+    if not (root / name).is_file():
+        raise FileNotFoundError(root / name)
+with (root / "collection.tsv").open() as stream:
+    count = sum(1 for _ in stream)
+if count != 100000:
+    raise ValueError(f"Expected 100,000 passages, found {count}")
+print("Confirmed the 100K sample and its query/judgment files.", flush=True)
+PY
+
+# Device-wide samples every second. Short peaks may fall between samples.
+nvidia-smi --query-gpu=timestamp,index,memory.used,utilization.gpu \
+    --format=csv -l 1 > "$resources/gpu_samples.csv" &
+gpu_monitor_pid=$!
+trap 'kill "$gpu_monitor_pid" 2>/dev/null || true' EXIT
+
+if [[ -f "$corpus" && -f "$ids" ]]; then
+    echo "Reusing existing 100K E5 corpus embeddings."
+else
+    echo "STEP 1: Embed 100,000 passages with E5."
+    staging="embeddings/msmarco_100000_e5_partial_$SLURM_JOB_ID"
+    mkdir -p "$staging"
+    /usr/bin/time -v -o "$resources/embedding_resources.txt" \
+        python -u scripts/embed_corpus.py \
+        --input "$sample/collection.tsv" \
+        --output "$staging/corpus.npy" \
+        --kind corpus --model e5 --batch-size 32 --device cuda
+    mv "$staging/corpus_ids.json" "$ids"
+    mv "$staging/corpus.npy" "$corpus"
+fi
+
+python -u - <<'PY'
+import json
+from pathlib import Path
+import numpy as np
+root = Path("embeddings")
+vectors = np.load(root / "msmarco_100000_e5.npy", mmap_mode="r")
+ids = json.loads((root / "msmarco_100000_e5_ids.json").read_text())
+if vectors.shape != (100000, 384) or len(ids) != 100000:
+    raise ValueError("Expected 100,000 E5 vectors and matching IDs")
+with Path("data/msmarco/samples/100000/collection.tsv").open() as stream:
+    source_ids = [line.split("\t", 1)[0] for line in stream]
+if ids != source_ids:
+    raise ValueError("Saved embedding IDs do not match the sample row order")
+print("Corpus vector shape and ID order verified.", flush=True)
+PY
+
+echo "STEP 2: Evaluate 500 MS MARCO validation questions."
+echo "Beam width 32 and ef 32 are pilot settings; MS MARCO tuning comes later."
+/usr/bin/time -v -o "$resources/evaluation_resources.txt" \
+    python -u scripts/evaluate_scifact.py \
+    --dataset msmarco --model e5 --split validation \
+    --corpus-embeddings "$corpus" \
+    --queries "$sample/queries.tsv" --qrels "$sample/qrels.tsv" \
+    --query-seed 42 --msmarco-validation-size 500 --msmarco-test-size 1000 \
+    --seed 42 --beam-width 32 --ef 32 --M 32 --ef-construction 200 \
+    --device cuda --threads "$SLURM_CPUS_PER_TASK" \
+    --output-dir results/msmarco_pilot/evaluation
+
+echo "Resource measurements: $resources"
+echo "Maximum resident set size is the whole-process CPU RAM high-water mark."
+echo "GPU memory is sampled once per second; these are sampled device measurements."
+echo "MS MARCO 100K E5 pilot completed successfully."

@@ -1,0 +1,281 @@
+\documentclass[11pt]{article}
+\usepackage[preprint]{acl}
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{inconsolata}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\captionsetup[figure]{labelfont=bf}
+
+% Visible draft markers. Resolve every TODO before the final submission.
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO #1]}}}
+
+\title{Evaluating PiPNN for Dense Retrieval in RAG}
+\author{
+  Iván Sánchez Gala \\
+  IT University of Copenhagen \\
+  \texttt{s25265@itu.dk}
+  \And
+  Laia Jané Pagès \\
+  IT University of Copenhagen \\
+  \texttt{s25266@itu.dk}
+  \And
+  Simon Eldahl \\
+  IT University of Copenhagen \\
+  \texttt{seld@itu.dk}
+}
+
+\begin{document}
+\maketitle
+\raggedbottom
+
+\begin{abstract}
+Dense retrieval supplies external evidence to retrieval-augmented generation systems, but building and searching vector indexes introduces computational costs as collections grow. This study examines the construction and retrieval trade-offs of a PyTorch implementation of PiPNN and an HNSW baseline. The experimental design uses E5 and BGE embeddings, SciFact for evidence retrieval, and nested MS MARCO passage collections for scalability. Evaluation distinguishes approximation fidelity against exact vector search from relevance measured using dataset judgments. On SciFact, both indexes achieved mean relevance recall@10 of 0.8023 with E5 and 0.8709 with BGE across three graph seeds. HNSW recorded lower validation single-query latency, while PiPNN recorded shorter mean construction times in the completed test runs. \todo{Add MS MARCO findings and the supplementary response analysis when complete.}
+\end{abstract}
+
+\section{Introduction}
+Large Language Models (LLMs) enable systems to generate human-like responses and answer complex questions. However, they still face challenges involving hallucinations, outdated information, and inaccurate responses. Retrieval-Augmented Generation (RAG) combines information retrieval with text generation by supplying external text as context for a language model \citep{lewis2020retrieval}. This makes the retrieval stage an important component of the evidence available during generation.
+
+The effectiveness of RAG systems depends heavily on their retrieval mechanisms. As document collections grow, efficiently finding relevant information becomes increasingly challenging. Indexing organizes document embeddings to support similarity search while reducing the number of comparisons required by exhaustive search. Its practical value depends on construction cost, memory requirements, query latency, and retrieval quality.
+
+Graph-based methods such as Hierarchical Navigable Small World (HNSW) \citep{malkov2018efficient} support approximate nearest-neighbor search by navigating connections between vectors. PiPNN (Pick-in-Partitions Nearest Neighbors) \citep{rubel2026pipnn} instead emphasizes efficient graph construction through overlapping partitions and bounded candidate pruning. Its construction strategy motivates examining its behavior on text embeddings and the consequences for evidence retrieval.
+
+Our research question is \emph{How do PiPNN and HNSW compare in index construction cost and retrieval performance as passage collections grow, and how do their retrieved results differ in relevance?} We also examine selected cases in which differences in retrieval change the context supplied to a language model.
+
+The project implements a shared retrieval interface, prepares reproducible data subsets, and defines evaluation against both exact neighbors and human relevance judgments. Code and job scripts are available in our repository.\footnote{\url{https://github.com/laiajane/ADNLP-PiPNN-for-Dense-Retrieval-in-RAG}}
+
+\section{Related Work}
+RAG connects external retrieval with language generation. \citet{lewis2020retrieval} demonstrate its application to knowledge-intensive NLP tasks. Our study focuses on the vector index used to select context and holds the embedding representation fixed within each index comparison.
+
+HNSW constructs a hierarchy of proximity graphs that supports navigation from coarse to fine neighborhoods \citep{malkov2018efficient}. PiPNN partitions a vector collection into overlapping subproblems and uses HashPrune to maintain bounded candidate sets during graph construction \citep{rubel2026pipnn}. We evaluate our GPU-oriented implementation alongside the CPU-based \texttt{hnswlib} implementation. Implementation details and hardware allocation therefore form part of the experimental conditions.
+
+BEIR provides a common framework for evaluating retrieval across domains \citep{thakur2021beir}. We use its SciFact adaptation to evaluate retrieval of scientific evidence and MS MARCO passage data to study larger collections. Both supply relevance judgments, allowing evaluation of retrieved text in addition to the recovery of exact vector neighbors.
+
+\section{Data}
+\subsection{SciFact}
+SciFact contains scientific claims paired with evidence from research abstracts \citep{wadden-etal-2020-fact}. We use the BEIR version with 5,183 corpus entries and 300 test claims. Each entry is represented by its title and abstract concatenated with a space. The query text is a claim, and the relevance judgments identify abstracts containing evidence about it.
+
+SciFact provides a small collection for validating the complete retrieval pipeline. We used its 809 training claims for parameter selection and evaluated the frozen settings on all 300 test claims. Retrieval scores evaluate evidence discovery. Assessing whether a claim is supported or refuted requires additional interpretation of that evidence.
+
+\subsection{MS MARCO}
+MS MARCO passage ranking provides natural-language questions, passages, and relevance judgments \citep{bajaj2016msmarco}. We use the collection of 8,841,823 passages. A streaming verification checked the collection size and confirmed that document and query references in the development judgments were present.
+
+We prepared nested collections of 100K, 500K, and 1M passages. Each includes all passages referenced by the development judgments. Remaining passages are selected using reservoir sampling with seed 42. The smaller collections are contained in the larger ones, and original passage IDs are preserved. A separate set of 500 passages and 100 queries supports debugging.
+
+The prepared scaling files contain 55,578 judged development queries. For manageable evaluation, the proposed protocol selects disjoint subsets of 500 validation queries and 1,000 evaluation queries by shuffling sorted query IDs with seed 42. These query subsets are held fixed across collection sizes and embedders. Scores describe these custom subsets of the original development data.
+
+\todo{Confirm the final query subsets, judgment counts, and completed collection sizes against the saved run manifests.}
+
+\section{Methods}
+\subsection{Text Embeddings}
+We selected \texttt{intfloat/e5-small-v2} \citep{wang2022text} and \texttt{BAAI/bge-base-en-v1.5} \citep{bge2023model}. Their output dimensions are 384 and 768, respectively. Using two representations tests whether the index comparison is consistent across embedding models. Their dimensions and training differ, so performance differences reflect multiple properties of the models.
+
+E5 inputs use the prefixes \texttt{query:} and \texttt{passage:} for queries and corpus entries. BGE queries use the instruction \emph{Represent this sentence for searching relevant passages}, followed by the query. BGE corpus entries use their original text. Both models have a 512-token input limit. Longer inputs are truncated by the tokenizer, and vectors are normalized to unit length and saved as float32 arrays with a matching ID list.
+
+\todo{Record the model revisions, final batch sizes, and the proportion of inputs truncated.}
+
+\subsection{Indexing and Retrieval}
+Let $x_d$ be the normalized embedding of corpus entry $d$ and $x_q$ the normalized query embedding. Retrieval uses the score
+\begin{equation}
+ s(q,d)=x_q^{\mathsf{T}}x_d,
+\end{equation}
+which equals cosine similarity for unit-length vectors. Exact search scores every corpus vector and returns the highest-scoring $k$ entries.
+
+Our PiPNN implementation uses PyTorch operations for partition assignment, neighbor construction within leaves, candidate pruning, and graph search. It includes a reverse-edge consolidation step and batched beam search. HNSW uses \texttt{hnswlib} with inner-product distance. A shared interface converts both outputs to similarity scores and maps index row numbers back to the original corpus IDs.
+
+\todo{Iván verify the description against the final implementation and document departures from the reference PiPNN algorithm.}
+
+\subsection{Generated Response Inspection}
+A supplementary script identifies claims for which only one index retrieves a judged-relevant abstract in its top $k$ results. It samples up to 25 such cases using a fixed seed and supplies each retriever's context to \texttt{SmolLM2-1.7B-Instruct}. Greedy decoding makes the generation procedure repeatable given a fixed model and environment.
+
+\todo{Finalize and record a claim-assessment prompt, context-length handling, model revision, and annotation procedure. Run the study and confirm the actual sample size.}
+
+\section{Experimental Setup}
+SciFact validation and test evaluation are complete under the protocol below. MS MARCO scaling experiments and generated-response analysis remain in progress. \todo{Update their final configurations and results when available.}
+
+\subsection{Parameter Selection}
+HNSW used $M=32$ and construction search width 200. PiPNN used one replica, maximum degree 64, and the implementation's remaining default build settings. We swept HNSW's search width and PiPNN's beam width over $\{16,32,64,128,256\}$ on the 809 validation claims. Each index was built once per embedder for the sweep.
+
+For each method and embedder, we selected the lowest-latency validation setting reaching ANN recall@10 of at least 0.95. All four selections were 32. We froze these settings and evaluated the 300 test claims with graph seeds 42, 43, and 44. Reported quality is the mean of query-averaged scores across the three seeds, with sample standard deviation over seeds. For MS MARCO 100K, the same selection rule on 500 validation questions chose PiPNN beam width 64 for both embedders and HNSW search widths 64 for E5 and 32 for BGE. The 1,000 held-out questions were evaluated with the same three graph seeds.
+
+\subsection{Quality Metrics}
+For query $q$, let $A_k(q)$ denote the retrieved top-$k$ set and $E_k(q)$ the exact top-$k$ vector neighbors. Approximation fidelity is
+\begin{equation}
+ \operatorname{ANNRecall@}k(q)=\frac{|A_k(q)\cap E_k(q)|}{k}.
+\end{equation}
+This quantifies recovery of vector neighbors. Dataset relevance is measured separately. Let $R(q)$ contain the corpus entries with positive relevance judgments. Then
+\begin{equation}
+ \operatorname{RelRecall@}k(q)=\frac{|A_k(q)\cap R(q)|}{|R(q)|}.
+\end{equation}
+The denominator includes all judged-relevant entries for that query.
+
+To account for ranking, we use normalized discounted cumulative gain \citep{jarvelin2002cumulated}. If $r_i$ is the relevance label of the entry at rank $i$, our linear-gain implementation computes
+\begin{equation}
+ \operatorname{DCG@}k(q)=\sum_{i=1}^{k}\frac{r_i}{\log_2(i+1)}.
+\end{equation}
+Dividing by the score of the ideal ranking gives nDCG@$k$. We use $k=10$ and macro-average each metric over the same selected queries. An empty ranking scores zero, and unjudged retrieved entries receive zero gain. Queries without positive judgments are rejected by the current evaluator.
+
+The evaluator checks query coverage, uniqueness of retrieved document IDs, validity of index rows, and consistency of saved vectors and IDs. Eleven regression tests cover known scores, failure cases, and validation-setting selection. Additional loader checks cover both judgment formats. We independently recomputed the saved SciFact test metrics from retrieved IDs and official relevance labels, checking agreement with per-query and aggregate outputs.
+
+\subsection{Efficiency and Reproducibility}
+We distinguish index construction time, single-query latency, and batched query throughput. Construction timing excludes text embedding and input validation. PiPNN construction includes transfer of vectors from host memory to its selected device. The validation sweep timed one query at a time through the shared retrieval interface, including transfers and conversion to CPU IDs and scores. After ten warm-up queries per setting, we made three passes in reproducibly shuffled order. We used the median latency for each query, then averaged across queries. GPU operations were synchronized. These measurements describe sequential single-query retrieval.
+
+The SciFact experiments ran on desktop6 with one NVIDIA GeForce RTX 2070, two allocated CPU threads, and a 16 GB system-memory request. The installed GPU environment uses Python 3.11.7, PyTorch 2.5.1 with CUDA 12.1 support, and Sentence Transformers 3.4.1. PiPNN uses GPU computation and HNSW uses allocated CPU threads. These resource differences affect the interpretation of timing comparisons.
+
+Each evaluation creates a separate result directory containing aggregate and per-query metrics, retrieved IDs, and a manifest with settings, input hashes, package versions, and the job ID. Jobs are submitted through SLURM, with CPU threads bounded by the allocation.
+
+\todo{Measure peak CPU RAM and GPU memory separately. Add batched throughput and the actual MS MARCO resource allocations when those runs are complete.}
+
+\section{Results and Analysis}
+\subsection{Retrieval Quality}
+Table~\ref{tab:quality} reports the final SciFact test results. All six model/seed runs completed, used the same 300 test claims, and retained the corpus vectors used during validation. An independent audit reproduced every saved relevance recall and nDCG score from official test judgments, and ANN recall from the saved exact-neighbor IDs. The test claims were disjoint from the 809 validation claims.
+
+\begin{table*}[t]
+\captionsetup{labelfont=bf}
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llcccc}
+\toprule
+\textbf{Embedder} & \textbf{Method} & \textbf{ANN R@10 (\%)} & \textbf{Rel R@10 (\%)} & \textbf{nDCG@10} & \textbf{Build time (s)} \\
+\midrule
+E5 & Exact & $100.00 \pm 0.00$ & $80.57 \pm 0.00$ & $0.68750 \pm 0.00000$ & -- \\
+E5 & HNSW & $97.48 \pm 0.07$ & $80.23 \pm 0.00$ & $0.68637 \pm 0.00003$ & $0.882 \pm 0.001$ \\
+E5 & PiPNN & $96.84 \pm 0.16$ & $80.23 \pm 0.33$ & $0.68681 \pm 0.00043$ & $0.704 \pm 0.040$ \\
+\midrule
+BGE & Exact & $100.00 \pm 0.00$ & $87.42 \pm 0.00$ & $0.74039 \pm 0.00000$ & -- \\
+BGE & HNSW & $98.04 \pm 0.02$ & $87.09 \pm 0.00$ & $0.73960 \pm 0.00002$ & $1.476 \pm 0.012$ \\
+BGE & PiPNN & $97.57 \pm 0.12$ & $87.09 \pm 0.58$ & $0.73721 \pm 0.00371$ & $0.753 \pm 0.014$ \\
+\bottomrule
+\end{tabular}
+\caption{SciFact test results on 300 claims and 5,183 abstracts. Values are mean $\pm$ sample standard deviation across graph seeds 42, 43, and 44. Search settings were frozen at 32 after validation. Both recall columns are percentages. Exact search has no graph-construction step. Its search runtime is excluded from the build-time column. PiPNN uses the RTX 2070 and HNSW uses two CPU threads.}
+\label{tab:quality}
+\end{table*}
+
+Both methods exceeded the validation-selected 0.95 ANN recall target on the test set for every seed. Mean ANN recall was 0.9684 for PiPNN and 0.9748 for HNSW with E5, and 0.9757 and 0.9804 with BGE. HNSW recovered a larger fraction of exact neighbors in these runs.
+
+Mean relevance recall was identical between the indexes within each embedder, at 0.8023 for E5 and 0.8709 for BGE. The matching averages coexist with differences in retrieved documents and per-query outcomes. Relative to exact search, the mean relevance-recall reduction was 0.0033 for both methods and both embedders. The BGE representation yielded higher relevance recall than E5 under exact search as well, suggesting that representation choice accounts for much of the observed quality difference.
+
+Ranking quality showed smaller differences between indexes. With E5, PiPNN's mean nDCG was 0.68681 and HNSW's was 0.68637. With BGE, HNSW reached 0.73960 and PiPNN 0.73721. PiPNN's relevance recall varied more across the three graph seeds, especially with BGE. The standard deviations quantify variation across graph seeds. Uncertainty over claims and statistical significance require additional analysis.
+
+\subsection{SciFact Search and Construction Cost}
+Figure~\ref{fig:scifact-sweep} shows the validation trade-off used for selection. Increasing search effort improved exact-neighbor recovery and increased latency. At the selected settings, mean single-query latency was 20.527 ms for PiPNN and 0.103 ms for HNSW with E5. With BGE, the corresponding values were 20.106 ms and 0.161 ms. These timings are validation measurements with seed 42, whereas Table~\ref{tab:quality} reports held-out quality across three seeds.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/scifact_validation_tradeoff.pdf}
+\caption{SciFact validation search on 809 claims. Points correspond to search efforts 16, 32, 64, 128, and 256. Larger outlined markers identify the selected effort 32; the dashed line marks ANN recall 0.95. Latency is the mean of per-query medians from three timed passes after warm-up, including the shared retrieval interface and GPU transfers. HNSW uses two CPU threads and PiPNN uses the RTX 2070. The horizontal axis is logarithmic.}
+\label{fig:scifact-sweep}
+\end{figure*}
+
+PiPNN recorded shorter mean construction times in the three test runs, at 0.704 s versus 0.882 s for HNSW with E5 and 0.753 s versus 1.476 s with BGE. These are small-collection measurements with different hardware allocations. GPU initialization, memory transfer, and implementation overhead can influence short timings. The slower single-query PiPNN search therefore warrants profiling and evaluation of larger collections and batched queries before drawing broader performance conclusions.
+
+\subsection{Scalability and Efficiency}
+On the 100K MS MARCO sample, both indexes exceeded 95\% ANN recall@10 on the 1,000 held-out questions for every graph seed (Appendix~\ref{app:retrieval-results}, Table~\ref{tab:msmarco-100k-test}). With E5, HNSW had higher mean relevance recall by 0.88 percentage points. With BGE, both methods reached about 95.4\% mean relevance recall. GPU PiPNN built the index in 8.69 s with E5 and 10.25 s with BGE, compared with 66.68 s and 106.13 s for two-thread CPU HNSW. At the selected validation settings, HNSW had lower single-query latency for both embedders (Table~\ref{tab:selected-validation}).
+
+\todo{Add the 500K and 1M results and compare how construction cost and retrieval quality change with collection size.}
+
+\subsection{Qualitative Analysis}
+The response inspection considers how retrieved context changes the evidence available to the generator. Examples should show the input claim or question, relevant evidence, retrieved entries, and the resulting responses.
+
+\todo{Add two or three documented cases and summarize the annotation results. Distinguish missing evidence, unsupported generation, and correct use of retrieved context.}
+
+\section{Discussion and Limitations}
+Approximation fidelity and relevance measure different properties. An exact nearest neighbor can be irrelevant under the dataset judgments, and an approximate index can retrieve relevant evidence outside the exact top ten. The exact baseline helps distinguish representation quality from recovery of its neighbors.
+
+Timing results depend on the PyTorch and \texttt{hnswlib} implementations and their GPU/CPU allocations. The experiments assess those concrete systems. An independent comparison with the reference PiPNN implementation would help establish how implementation choices affect construction and search performance.
+
+SciFact and MS MARCO also differ in domain, text length, and query type. Their scores should be interpreted within each dataset. Retaining judged passages in MS MARCO subsets enables consistent query evaluation but produces a sampling distribution conditional on those judgments. Sparse relevance labels can leave useful retrieved text unjudged. Input truncation and prior exposure of embedding models to benchmark data introduce further limitations.
+
+The planned qualitative study selects disagreements, which concentrates on cases where the retrievers behave differently. Conclusions about overall generated response quality would require a representative sample and a defined annotation procedure.
+
+On SciFact, both indexes preserved most of the exact baseline's relevance quality after validation-based selection. HNSW had lower sequential search latency, while PiPNN had shorter observed construction times. The embedding choice produced a larger relevance-recall difference than the average index choice. \todo{Extend the discussion with MS MARCO scaling, memory measurements, and qualitative findings.}
+
+\section{Conclusion}
+SciFact evaluation with frozen validation-selected settings showed comparable mean relevance recall for PiPNN and HNSW, with higher relevance scores from BGE than E5. Both indexes exceeded 0.95 ANN recall on the held-out claims. HNSW was faster for the measured validation single-query searches, while PiPNN had shorter construction times in the completed test runs. \todo{Answer the scalability part of the research question after MS MARCO experiments, and integrate the generated-response findings.}
+
+\bibliography{custom}
+
+\clearpage
+\appendix
+\section{Group Contributions}
+\begin{itemize}
+\item Iván Sánchez Gala contributed the PiPNN implementation and the initial HNSW comparison code. \todo{Confirm and extend with experiments, analysis, and report contributions.}
+\item Simon Eldahl contributed shared retrieval helpers, corpus embedding code, the initial SciFact evaluator, and the response-disagreement inspection script. \todo{Confirm and extend with final contributions.}
+\item Laia Jané Pagès prepared the HPC workflow, dataset downloads and samples, and embedder selection, and worked on metric validation and the evaluation protocol. \todo{Confirm final evaluation, analysis, and writing contributions.}
+\end{itemize}
+
+\section{Usage of Chatbots}
+Following the course requirements and the ACL 2023 policy,\footnote{\url{https://2023.aclweb.org/blog/ACL-2023-policy/}} the statements below describe assistance documented during preparation of this draft. \todo{All authors must review and complete the disclosure for their own work before submission.}
+
+\paragraph{Language assistance.} ChatGPT/Codex assisted with explaining technical concepts and editing proposal and report wording.
+\paragraph{Short-form input assistance.} \todo{Each author should state whether code completion or other short-form assistance was used.}
+\paragraph{Literature search.} ChatGPT/Codex assisted with identifying papers, dataset resources, and citation metadata. \todo{Authors should read and verify the cited material.}
+\paragraph{Low-novelty text.} ChatGPT/Codex drafted descriptions of the retrieval pipeline, datasets, and metrics.
+\paragraph{Code assistance.} ChatGPT/Codex generated and revised HPC scripts, sampling and validation code, regression tests, and documentation. \todo{All authors should disclose additional code assistance and confirm how correctness was checked.}
+
+\section{Reproducibility Details}
+SciFact test jobs use \path{jobs/test_scifact.job} and frozen settings in \path{configs/scifact_test_settings.json}. Test runs, audited aggregates, and validation sweeps are stored in the repository's results directory. The scripts \path{scripts/summarize_scifact_tests.py} and \path{scripts/plot_scifact_sweep.py} reproduce the metric audit and validation figure. Run manifests preserve complete query IDs, configuration, input hashes, and environment versions. \todo{Add exact model revisions and final MS MARCO reproduction commands.}
+
+
+\section{Supplementary Retrieval Results}
+\label{app:retrieval-results}
+
+\begin{table*}[t]
+\captionsetup{labelfont=bf}
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llrrrr}
+\toprule
+\textbf{Embedder} & \textbf{Method} & \textbf{ANN R@10 (\%)} & \textbf{Rel R@10 (\%)} & \textbf{nDCG@10} & \textbf{Build time (s)} \\
+\midrule
+E5 & Exact & $100.00 \pm 0.00$ & $96.08 \pm 0.00$ & $0.87049 \pm 0.00000$ & -- \\
+E5 & HNSW & $97.11 \pm 0.08$ & $94.96 \pm 0.06$ & $0.85978 \pm 0.00062$ & $66.68 \pm 0.10$ \\
+E5 & PiPNN & $95.79 \pm 0.12$ & $94.08 \pm 0.05$ & $0.85154 \pm 0.00085$ & $8.69 \pm 0.11$ \\
+\midrule
+BGE & Exact & $100.00 \pm 0.00$ & $96.13 \pm 0.00$ & $0.87374 \pm 0.00000$ & -- \\
+BGE & HNSW & $96.75 \pm 0.09$ & $95.37 \pm 0.06$ & $0.86726 \pm 0.00058$ & $106.13 \pm 0.17$ \\
+BGE & PiPNN & $97.68 \pm 0.12$ & $95.38 \pm 0.26$ & $0.86780 \pm 0.00215$ & $10.25 \pm 0.22$ \\
+\bottomrule
+\end{tabular}
+\caption{MS MARCO 100K results on 1,000 held-out questions (Slurm job 231301). Values are mean $\pm$ sample standard deviation across graph seeds 42, 43, and 44. Exact search requires no index construction. PiPNN used an RTX 2070 and HNSW used two CPU threads.}
+\label{tab:msmarco-100k-test}
+\end{table*}
+
+\begin{table*}[t]
+\captionsetup{labelfont=bf}
+\centering
+\small
+\begin{tabular}{lllrrr}
+\toprule
+\textbf{Collection} & \textbf{Embedder} & \textbf{Method} & \textbf{Search effort} & \textbf{ANN R@10 (\%)} & \textbf{Latency (ms)} \\
+\midrule
+SciFact & E5 & PiPNN & 32 & 96.58 & 20.527 \\
+SciFact & E5 & HNSW & 32 & 96.96 & 0.103 \\
+SciFact & BGE & PiPNN & 32 & 97.54 & 20.106 \\
+SciFact & BGE & HNSW & 32 & 98.01 & 0.161 \\
+\midrule
+MS MARCO 100K & E5 & PiPNN & 64 & 96.34 & 41.326 \\
+MS MARCO 100K & E5 & HNSW & 64 & 96.66 & 0.414 \\
+MS MARCO 100K & BGE & PiPNN & 64 & 97.14 & 38.287 \\
+MS MARCO 100K & BGE & HNSW & 32 & 96.38 & 0.362 \\
+\bottomrule
+\end{tabular}
+\caption{Selected settings on 809 SciFact validation claims and 500 MS MARCO validation questions (100K sweep job 231273). Latency is the mean of per-query medians from three single-query timing passes after warm-up. PiPNN used an RTX 2070 and HNSW used two CPU threads.}
+\label{tab:selected-validation}
+\end{table*}
+
+\paragraph{MS MARCO 100K pilot.}
+At effort 32 with E5, single-seed validation ANN recall was 91.92\% for PiPNN and 92.54\% for HNSW (job 231272). Host RAM peaked at 1.34 GiB during embedding and 1.68 GiB during evaluation. The maximum sampled device memory was 3.48 GiB. Host readings cover each process, and GPU readings cover the device at one-second intervals.
+
+\todo{Add the 500K and 1M validation and held-out results once measured.}
+
+\section{Generation Prompt and Annotation}
+\todo{Include the final generation prompt, context selection/truncation rules, response lengths, and the qualitative annotation rubric.}
+
+\end{document}

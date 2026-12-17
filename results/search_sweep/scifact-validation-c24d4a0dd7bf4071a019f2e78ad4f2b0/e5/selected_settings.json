@@ -1,0 +1,38 @@
+{
+  "ann_recall_target": 0.95,
+  "model": "e5",
+  "selected": {
+    "PiPNN": {
+      "model": "e5",
+      "method": "PiPNN",
+      "effort": 32,
+      "k": 10,
+      "num_queries": 809,
+      "seed": 42,
+      "build_seconds": 0.669064654968679,
+      "ann_recall": 0.9657601977750309,
+      "relevance_recall": 0.8101771734651833,
+      "ndcg": 0.7041934460731579,
+      "mean_latency_ms": 20.52698709641679,
+      "p50_latency_ms": 20.233224146068096,
+      "p95_latency_ms": 22.49565487727523,
+      "sequential_qps": 48.716355464293194
+    },
+    "HNSW": {
+      "model": "e5",
+      "method": "HNSW",
+      "effort": 32,
+      "k": 10,
+      "num_queries": 809,
+      "seed": 42,
+      "build_seconds": 0.9613213697448373,
+      "ann_recall": 0.9695920889987639,
+      "relevance_recall": 0.8101771734651833,
+      "ndcg": 0.7033889987347947,
+      "mean_latency_ms": 0.10319149618961461,
+      "p50_latency_ms": 0.10324129834771156,
+      "p95_latency_ms": 0.12243986129760742,
+      "sequential_qps": 9690.72100827473
+    }
+  }
+}

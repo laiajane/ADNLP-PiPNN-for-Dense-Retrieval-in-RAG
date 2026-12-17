@@ -1,0 +1,110 @@
+#!/bin/bash
+#SBATCH --job-name=scifact-test
+#SBATCH --partition=scavenge
+#SBATCH --nodelist=desktop6
+#SBATCH --gres=gpu:rtx2070:1
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=2
+#SBATCH --mem=16G
+#SBATCH --time=01:00:00
+#SBATCH --array=0-5%1
+#SBATCH --output=logs/scifact-test-%A_%a.out
+
+set -euo pipefail
+export TMPDIR="$HOME/tmp"
+export TMP_DIR="$TMPDIR"
+export TMP="$TMPDIR"
+export TEMP="$TMPDIR"
+export OMP_NUM_THREADS="$SLURM_CPUS_PER_TASK"
+export MKL_NUM_THREADS="$SLURM_CPUS_PER_TASK"
+export OPENBLAS_NUM_THREADS="$SLURM_CPUS_PER_TASK"
+export TOKENIZERS_PARALLELISM=false
+export HF_HOME="$HOME/adnlp/cache/huggingface"
+mkdir -p "$TMPDIR" "$HF_HOME"
+cd "${SLURM_SUBMIT_DIR:?Submit from the project root}"
+module load Anaconda3/2024.02-1
+source .venv-gpu/bin/activate
+python -m pip check
+python -m unittest discover -s scripts -p 'test_retrieval_metrics.py' -v
+nvidia-smi
+
+# Six tasks run one at a time, using frozen validation-selected settings.
+# Tasks 0..2 are E5 seeds 42/43/44; tasks 3..5 are BGE seeds 42/43/44.
+python -u - <<'PY'
+import csv
+import hashlib
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+config_path = Path("configs/scifact_test_settings.json")
+
+
+def file_hash(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+config = json.loads(config_path.read_text())
+task = int(os.environ["SLURM_ARRAY_TASK_ID"])
+models = ["e5", "bge"]
+seeds = config["seeds"]
+model = models[task // len(seeds)]
+seed = seeds[task % len(seeds)]
+settings = config["models"][model]
+validation_folder = Path(config["validation_run"]) / model
+manifest_path = validation_folder / "manifest.json"
+selection_path = validation_folder / "selected_settings.json"
+for path, key in (
+    (manifest_path, "validation_manifest_sha256"),
+    (selection_path, "selected_settings_sha256"),
+):
+    if file_hash(path) != settings[key]:
+        raise ValueError(f"Validation provenance changed: {path}")
+manifest = json.loads(manifest_path.read_text())
+for filename in ("pipnn_gpu.py", "retrieve.py"):
+    if file_hash(Path("scripts") / filename) != manifest["source_sha256"][filename]:
+        raise ValueError(f"Index/search implementation changed since validation: {filename}")
+with Path("data/scifact/qrels/test.tsv").open() as stream:
+    test_ids = {row["query-id"] for row in csv.DictReader(stream, delimiter="\t")}
+if len(test_ids) != config["expected_test_queries"]:
+    raise ValueError(f"Expected 300 test claims, found {len(test_ids)}")
+if test_ids & set(manifest["query_ids"]):
+    raise ValueError("Test claims overlap validation claims")
+corpus_path = Path(f"data/scifact/corpus_{model}.npy")
+ids_path = corpus_path.with_name(corpus_path.stem + "_ids.json")
+for path in (corpus_path, ids_path):
+    if not path.is_file():
+        raise FileNotFoundError(f"Expected existing pilot embeddings: {path}")
+    if file_hash(path) != manifest["input_sha256"][str(path)]:
+        raise ValueError(f"Corpus embeddings/IDs changed since validation: {path}")
+print(f"TEST model={model}, graph seed={seed}, beam={settings['beam_width']}, ef={settings['ef']}", flush=True)
+print(f"Confirmed {len(test_ids)} test claims, disjoint from validation", flush=True)
+command = [
+    sys.executable, "-u", "scripts/evaluate_scifact.py",
+    "--model", model,
+    "--dataset", "scifact",
+    "--split", "test",
+    "--corpus-embeddings", str(corpus_path),
+    "--queries", "data/scifact/queries.jsonl",
+    "--qrels", "data/scifact/qrels/test.tsv",
+    "--seed", str(seed),
+    "--beam-width", str(settings["beam_width"]),
+    "--ef", str(settings["ef"]),
+    "--M", str(settings["M"]),
+    "--ef-construction", str(settings["ef_construction"]),
+    "--k", str(settings["k"]),
+    "--device", "cuda",
+    "--threads", os.environ["SLURM_CPUS_PER_TASK"],
+    "--output-dir", "results/scifact_test",
+]
+print("Running " + " ".join(command), flush=True)
+subprocess.run(command, check=True)
+print(f"Final SciFact test task completed: model={model}, seed={seed}", flush=True)
+PY

@@ -1,0 +1,50 @@
+{
+  "status": "passed",
+  "runs": [
+    {
+      "path": "results/scifact_test/scifact-bge-test-a0b93c87b14a4f58a21ed3ca8016d73f",
+      "model": "bge",
+      "seed": 44,
+      "host": "desktop6.hpc.itu.dk",
+      "gpu": "NVIDIA GeForce RTX 2070"
+    },
+    {
+      "path": "results/scifact_test/scifact-bge-test-a9ff684db8d84b4e82ea6890e4a8ad13",
+      "model": "bge",
+      "seed": 42,
+      "host": "desktop6.hpc.itu.dk",
+      "gpu": "NVIDIA GeForce RTX 2070"
+    },
+    {
+      "path": "results/scifact_test/scifact-bge-test-b630d56f6f3249e59bbeb2852a08fe77",
+      "model": "bge",
+      "seed": 43,
+      "host": "desktop6.hpc.itu.dk",
+      "gpu": "NVIDIA GeForce RTX 2070"
+    },
+    {
+      "path": "results/scifact_test/scifact-e5-test-3f6eb13f4cb4418380cbe20a40f34162",
+      "model": "e5",
+      "seed": 44,
+      "host": "desktop6.hpc.itu.dk",
+      "gpu": "NVIDIA GeForce RTX 2070"
+    },
+    {
+      "path": "results/scifact_test/scifact-e5-test-579d998dfc7d405dbbf9078f228de9fa",
+      "model": "e5",
+      "seed": 42,
+      "host": "desktop6.hpc.itu.dk",
+      "gpu": "NVIDIA GeForce RTX 2070"
+    },
+    {
+      "path": "results/scifact_test/scifact-e5-test-cc91f24e3ccb442a98b48b76d1659fa9",
+      "model": "e5",
+      "seed": 43,
+      "host": "desktop6.hpc.itu.dk",
+      "gpu": "NVIDIA GeForce RTX 2070"
+    }
+  ],
+  "qrels_sha256": "0864bb985e0ca2367ba217977e72004d549054b2b06666ed9d4825ac7c21284c",
+  "verified_per_query_scores": 16200,
+  "variability": "Sample standard deviation across three graph seeds; not query-sampling uncertainty"
+}

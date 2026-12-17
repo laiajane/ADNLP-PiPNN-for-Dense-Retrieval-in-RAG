@@ -177,7 +177,9 @@ PiPNN recorded shorter mean construction times in the three test runs, at 0.704 
 \subsection{Scalability and Efficiency}
 On the 100K MS MARCO sample, both indexes exceeded 95\% ANN recall@10 on the 1,000 held-out questions for every graph seed (Appendix~\ref{app:retrieval-results}, Table~\ref{tab:msmarco-100k-test}). With E5, HNSW had higher mean relevance recall by 0.88 percentage points. With BGE, both methods reached about 95.4\% mean relevance recall. GPU PiPNN built the index in 8.69 s with E5 and 10.25 s with BGE, compared with 66.68 s and 106.13 s for two-thread CPU HNSW. At the selected validation settings, HNSW had lower single-query latency for both embedders (Table~\ref{tab:selected-validation}).
 
-\todo{Add the 500K and 1M results and compare how construction cost and retrieval quality change with collection size.}
+On the 500K validation sample, both E5 indexes selected effort 256, up from 64 at 100K. BGE retained PiPNN effort 64 and HNSW effort 32 (Table~\ref{tab:selected-validation}). All four selected settings exceeded 95\% ANN recall@10 on the validation questions. The 500K sweep completed on an A30 after the RTX 2070 ran out of GPU memory during index construction. The two collection sizes used different GPUs, so their latency measurements reflect both collection size and hardware.
+
+\todo{Add the 500K held-out results and any completed 1M results.}
 
 \subsection{Qualitative Analysis}
 The response inspection considers how retrieved context changes the evidence available to the generator. Examples should show the input claim or question, relevant evidence, retrieved entries, and the resulting responses.
@@ -264,16 +266,21 @@ MS MARCO 100K & E5 & PiPNN & 64 & 96.34 & 41.326 \\
 MS MARCO 100K & E5 & HNSW & 64 & 96.66 & 0.414 \\
 MS MARCO 100K & BGE & PiPNN & 64 & 97.14 & 38.287 \\
 MS MARCO 100K & BGE & HNSW & 32 & 96.38 & 0.362 \\
+\midrule
+MS MARCO 500K & E5 & PiPNN & 256 & 96.78 & 142.284 \\
+MS MARCO 500K & E5 & HNSW & 256 & 97.48 & 1.221 \\
+MS MARCO 500K & BGE & PiPNN & 64 & 96.08 & 36.706 \\
+MS MARCO 500K & BGE & HNSW & 32 & 95.28 & 0.350 \\
 \bottomrule
 \end{tabular}
-\caption{Selected settings on 809 SciFact validation claims and 500 MS MARCO validation questions (100K sweep job 231273). Latency is the mean of per-query medians from three single-query timing passes after warm-up. PiPNN used an RTX 2070 and HNSW used two CPU threads.}
+\caption{Selected settings on 809 SciFact validation claims and 500 MS MARCO validation questions (100K job 231273 and 500K job 231347). Latency is the mean of per-query medians from three single-query timing passes after warm-up. PiPNN used an RTX 2070 for SciFact and 100K and an A30 for 500K. HNSW used two CPU threads.}
 \label{tab:selected-validation}
 \end{table*}
 
 \paragraph{MS MARCO 100K pilot.}
 At effort 32 with E5, single-seed validation ANN recall was 91.92\% for PiPNN and 92.54\% for HNSW (job 231272). Host RAM peaked at 1.34 GiB during embedding and 1.68 GiB during evaluation. The maximum sampled device memory was 3.48 GiB. Host readings cover each process, and GPU readings cover the device at one-second intervals.
 
-\todo{Add the 500K and 1M validation and held-out results once measured.}
+\todo{Add 500K held-out results and any completed 1M results.}
 
 \section{Generation Prompt and Annotation}
 \todo{Include the final generation prompt, context selection/truncation rules, response lengths, and the qualitative annotation rubric.}

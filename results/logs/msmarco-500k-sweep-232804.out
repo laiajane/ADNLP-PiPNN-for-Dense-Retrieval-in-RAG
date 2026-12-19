@@ -1,0 +1,184 @@
+No broken requirements found.
+test_duplicate_results_are_rejected (test_retrieval_metrics.RetrievalMetricsTests.test_duplicate_results_are_rejected) ... ok
+test_empty_and_unjudged_evaluations_are_rejected (test_retrieval_metrics.RetrievalMetricsTests.test_empty_and_unjudged_evaluations_are_rejected) ... ok
+test_empty_results_score_zero (test_retrieval_metrics.RetrievalMetricsTests.test_empty_results_score_zero) ... ok
+test_invalid_row_ids_are_rejected (test_retrieval_metrics.RetrievalMetricsTests.test_invalid_row_ids_are_rejected) ... ok
+test_missing_queries_are_rejected (test_retrieval_metrics.RetrievalMetricsTests.test_missing_queries_are_rejected) ... ok
+test_perfect_and_missed_retrieval (test_retrieval_metrics.RetrievalMetricsTests.test_perfect_and_missed_retrieval) ... ok
+test_rank_discount_and_macro_average (test_retrieval_metrics.RetrievalMetricsTests.test_rank_discount_and_macro_average) ... ok
+test_recall_denominator_is_all_relevant_documents (test_retrieval_metrics.RetrievalMetricsTests.test_recall_denominator_is_all_relevant_documents) ... ok
+test_selection_rejects_fast_but_inaccurate_setting (test_retrieval_metrics.RetrievalMetricsTests.test_selection_rejects_fast_but_inaccurate_setting) ... ok
+test_selection_uses_latency_and_stable_tie_break (test_retrieval_metrics.RetrievalMetricsTests.test_selection_uses_latency_and_stable_tie_break) ... ok
+test_unreachable_target_is_reported_without_selection (test_retrieval_metrics.RetrievalMetricsTests.test_unreachable_target_is_reported_without_selection) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.001s
+
+OK
+cn9.hpc.itu.dk
+Sat Dec 19 11:53:49 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 560.35.03              Driver Version: 560.35.03      CUDA Version: 12.6     |
+|-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA A30                     On  |   00000000:21:00.0 Off |                    0 |
+| N/A   25C    P0             29W /  165W |       1MiB /  24576MiB |      0%      Default |
+|                                         |                        |             Disabled |
++-----------------------------------------+------------------------+----------------------+
+                                                                                         
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI        PID   Type   Process name                              GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+Confirmed the same question pool and judgments as the 100K experiment.
+Reusing embeddings/msmarco_500000_e5.npy (row IDs and dimensions are checked by the sweep).
+Reusing embeddings/msmarco_500000_bge.npy (row IDs and dimensions are checked by the sweep).
+Sweeping 500K validation settings: 32, 64, 128, 256.
+Sweep results: results/msmarco_sweep/msmarco-500000-validation-ed5b38c6b45748c59d16b9e17a56b87e
+[e5] Embedding 500 validation questions
+Embedded 32/500 rows, 1.4s elapsed
+Embedded 352/500 rows, 1.5s elapsed
+Embedded 500/500 rows, 1.6s elapsed
+[e5] Building PiPNN once for all search settings
+[PiPNN] replica 0: 82412 leaves, partitioning 8.1s
+[PiPNN] replica 0: leaf-building + HashPrune 3.3s
+[PiPNN] final prune 5.2s
+[PiPNN] back-edge pass 14.6s
+[PiPNN] build total 31.6s | mean degree 41.53
+[e5] PiPNN effort=32 repeat=1/3: 200/500 queries
+[e5] PiPNN effort=32 repeat=1/3: 400/500 queries
+[e5] PiPNN effort=32 repeat=2/3: 200/500 queries
+[e5] PiPNN effort=32 repeat=2/3: 400/500 queries
+[e5] PiPNN effort=32 repeat=3/3: 200/500 queries
+[e5] PiPNN effort=32 repeat=3/3: 400/500 queries
+[e5] PiPNN effort=32: ANN recall=0.4520, relevance recall=0.3913, mean latency=21.501 ms
+[e5] PiPNN effort=64 repeat=1/3: 200/500 queries
+[e5] PiPNN effort=64 repeat=1/3: 400/500 queries
+[e5] PiPNN effort=64 repeat=2/3: 200/500 queries
+[e5] PiPNN effort=64 repeat=2/3: 400/500 queries
+[e5] PiPNN effort=64 repeat=3/3: 200/500 queries
+[e5] PiPNN effort=64 repeat=3/3: 400/500 queries
+[e5] PiPNN effort=64: ANN recall=0.7098, relevance recall=0.6393, mean latency=42.755 ms
+[e5] PiPNN effort=128 repeat=1/3: 200/500 queries
+[e5] PiPNN effort=128 repeat=1/3: 400/500 queries
+[e5] PiPNN effort=128 repeat=2/3: 200/500 queries
+[e5] PiPNN effort=128 repeat=2/3: 400/500 queries
+[e5] PiPNN effort=128 repeat=3/3: 200/500 queries
+[e5] PiPNN effort=128 repeat=3/3: 400/500 queries
+[e5] PiPNN effort=128: ANN recall=0.9122, relevance recall=0.8507, mean latency=79.106 ms
+[e5] PiPNN effort=256 repeat=1/3: 200/500 queries
+[e5] PiPNN effort=256 repeat=1/3: 400/500 queries
+[e5] PiPNN effort=256 repeat=2/3: 200/500 queries
+[e5] PiPNN effort=256 repeat=2/3: 400/500 queries
+[e5] PiPNN effort=256 repeat=3/3: 200/500 queries
+[e5] PiPNN effort=256 repeat=3/3: 400/500 queries
+[e5] PiPNN effort=256: ANN recall=0.9678, relevance recall=0.9107, mean latency=141.862 ms
+[e5] Building HNSW once for all search settings
+[e5] HNSW effort=32 repeat=1/3: 200/500 queries
+[e5] HNSW effort=32 repeat=1/3: 400/500 queries
+[e5] HNSW effort=32 repeat=2/3: 200/500 queries
+[e5] HNSW effort=32 repeat=2/3: 400/500 queries
+[e5] HNSW effort=32 repeat=3/3: 200/500 queries
+[e5] HNSW effort=32 repeat=3/3: 400/500 queries
+[e5] HNSW effort=32: ANN recall=0.6648, relevance recall=0.5997, mean latency=0.285 ms
+[e5] HNSW effort=64 repeat=1/3: 200/500 queries
+[e5] HNSW effort=64 repeat=1/3: 400/500 queries
+[e5] HNSW effort=64 repeat=2/3: 200/500 queries
+[e5] HNSW effort=64 repeat=2/3: 400/500 queries
+[e5] HNSW effort=64 repeat=3/3: 200/500 queries
+[e5] HNSW effort=64 repeat=3/3: 400/500 queries
+[e5] HNSW effort=64: ANN recall=0.8362, relevance recall=0.7567, mean latency=0.524 ms
+[e5] HNSW effort=128 repeat=1/3: 200/500 queries
+[e5] HNSW effort=128 repeat=1/3: 400/500 queries
+[e5] HNSW effort=128 repeat=2/3: 200/500 queries
+[e5] HNSW effort=128 repeat=2/3: 400/500 queries
+[e5] HNSW effort=128 repeat=3/3: 200/500 queries
+[e5] HNSW effort=128 repeat=3/3: 400/500 queries
+[e5] HNSW effort=128: ANN recall=0.9424, relevance recall=0.8787, mean latency=0.937 ms
+[e5] HNSW effort=256 repeat=1/3: 200/500 queries
+[e5] HNSW effort=256 repeat=1/3: 400/500 queries
+[e5] HNSW effort=256 repeat=2/3: 200/500 queries
+[e5] HNSW effort=256 repeat=2/3: 400/500 queries
+[e5] HNSW effort=256 repeat=3/3: 200/500 queries
+[e5] HNSW effort=256 repeat=3/3: 400/500 queries
+[e5] HNSW effort=256: ANN recall=0.9752, relevance recall=0.9067, mean latency=1.681 ms
+[e5] SELECTED PiPNN: effort=256, ANN recall=0.9678, latency=141.862 ms
+[e5] SELECTED HNSW: effort=256, ANN recall=0.9752, latency=1.681 ms
+[bge] Embedding 500 validation questions
+Embedded 32/500 rows, 0.0s elapsed
+Embedded 352/500 rows, 0.3s elapsed
+Embedded 500/500 rows, 0.5s elapsed
+[bge] Building PiPNN once for all search settings
+[PiPNN] replica 0: 88963 leaves, partitioning 6.3s
+[PiPNN] replica 0: leaf-building + HashPrune 3.6s
+[PiPNN] final prune 9.3s
+[PiPNN] back-edge pass 23.9s
+[PiPNN] build total 43.2s | mean degree 42.00
+[bge] PiPNN effort=32 repeat=1/3: 200/500 queries
+[bge] PiPNN effort=32 repeat=1/3: 400/500 queries
+[bge] PiPNN effort=32 repeat=2/3: 200/500 queries
+[bge] PiPNN effort=32 repeat=2/3: 400/500 queries
+[bge] PiPNN effort=32 repeat=3/3: 200/500 queries
+[bge] PiPNN effort=32 repeat=3/3: 400/500 queries
+[bge] PiPNN effort=32: ANN recall=0.9376, relevance recall=0.8797, mean latency=20.544 ms
+[bge] PiPNN effort=64 repeat=1/3: 200/500 queries
+[bge] PiPNN effort=64 repeat=1/3: 400/500 queries
+[bge] PiPNN effort=64 repeat=2/3: 200/500 queries
+[bge] PiPNN effort=64 repeat=2/3: 400/500 queries
+[bge] PiPNN effort=64 repeat=3/3: 200/500 queries
+[bge] PiPNN effort=64 repeat=3/3: 400/500 queries
+[bge] PiPNN effort=64: ANN recall=0.9608, relevance recall=0.8917, mean latency=36.636 ms
+[bge] PiPNN effort=128 repeat=1/3: 200/500 queries
+[bge] PiPNN effort=128 repeat=1/3: 400/500 queries
+[bge] PiPNN effort=128 repeat=2/3: 200/500 queries
+[bge] PiPNN effort=128 repeat=2/3: 400/500 queries
+[bge] PiPNN effort=128 repeat=3/3: 200/500 queries
+[bge] PiPNN effort=128 repeat=3/3: 400/500 queries
+[bge] PiPNN effort=128: ANN recall=0.9766, relevance recall=0.8977, mean latency=69.829 ms
+[bge] PiPNN effort=256 repeat=1/3: 200/500 queries
+[bge] PiPNN effort=256 repeat=1/3: 400/500 queries
+[bge] PiPNN effort=256 repeat=2/3: 200/500 queries
+[bge] PiPNN effort=256 repeat=2/3: 400/500 queries
+[bge] PiPNN effort=256 repeat=3/3: 200/500 queries
+[bge] PiPNN effort=256 repeat=3/3: 400/500 queries
+[bge] PiPNN effort=256: ANN recall=0.9878, relevance recall=0.9037, mean latency=137.827 ms
+[bge] Building HNSW once for all search settings
+[bge] HNSW effort=32 repeat=1/3: 200/500 queries
+[bge] HNSW effort=32 repeat=1/3: 400/500 queries
+[bge] HNSW effort=32 repeat=2/3: 200/500 queries
+[bge] HNSW effort=32 repeat=2/3: 400/500 queries
+[bge] HNSW effort=32 repeat=3/3: 200/500 queries
+[bge] HNSW effort=32 repeat=3/3: 400/500 queries
+[bge] HNSW effort=32: ANN recall=0.9536, relevance recall=0.8937, mean latency=0.387 ms
+[bge] HNSW effort=64 repeat=1/3: 200/500 queries
+[bge] HNSW effort=64 repeat=1/3: 400/500 queries
+[bge] HNSW effort=64 repeat=2/3: 200/500 queries
+[bge] HNSW effort=64 repeat=2/3: 400/500 queries
+[bge] HNSW effort=64 repeat=3/3: 200/500 queries
+[bge] HNSW effort=64 repeat=3/3: 400/500 queries
+[bge] HNSW effort=64: ANN recall=0.9758, relevance recall=0.8997, mean latency=0.656 ms
+[bge] HNSW effort=128 repeat=1/3: 200/500 queries
+[bge] HNSW effort=128 repeat=1/3: 400/500 queries
+[bge] HNSW effort=128 repeat=2/3: 200/500 queries
+[bge] HNSW effort=128 repeat=2/3: 400/500 queries
+[bge] HNSW effort=128 repeat=3/3: 200/500 queries
+[bge] HNSW effort=128 repeat=3/3: 400/500 queries
+[bge] HNSW effort=128: ANN recall=0.9876, relevance recall=0.9117, mean latency=1.154 ms
+[bge] HNSW effort=256 repeat=1/3: 200/500 queries
+[bge] HNSW effort=256 repeat=1/3: 400/500 queries
+[bge] HNSW effort=256 repeat=2/3: 200/500 queries
+[bge] HNSW effort=256 repeat=2/3: 400/500 queries
+[bge] HNSW effort=256 repeat=3/3: 200/500 queries
+[bge] HNSW effort=256 repeat=3/3: 400/500 queries
+[bge] HNSW effort=256: ANN recall=0.9932, relevance recall=0.9157, mean latency=2.081 ms
+[bge] SELECTED PiPNN: effort=64, ANN recall=0.9608, latency=36.636 ms
+[bge] SELECTED HNSW: effort=32, ANN recall=0.9536, latency=0.387 ms
+Validation search sweep completed successfully. Results: results/msmarco_sweep/msmarco-500000-validation-ed5b38c6b45748c59d16b9e17a56b87e
+MS MARCO 500K validation sweep completed. Resources: results/msmarco_sweep/resources/232804
+CPU RAM is whole-process peak; GPU readings are device-wide 1-second samples.

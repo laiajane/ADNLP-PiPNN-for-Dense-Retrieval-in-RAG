@@ -205,9 +205,9 @@ HNSW had lower single-query latency at every selected validation setting (Table~
 For each embedder, three of the 300 SciFact test claims had a judged-relevant
 abstract in the top ten from only one retriever. The two sets shared one claim,
 giving five distinct claims and twelve responses from SmolLM2-1.7B-Instruct.
-In the shared claim (72), PiPNN retrieved the judged abstract with E5,
-while HNSW retrieved it with BGE. Receiving that abstract did not ensure
-that the model explained the role of Chordin. The case review also exposed
+For the claim about embryonic development (SciFact query ID 72),
+PiPNN retrieved the judged abstract with E5, while HNSW retrieved it with BGE. Receiving that abstract did not ensure
+that the model explained how Chordin inhibits ADMP signaling. The case review also exposed
 answers whose main claims were unsupported by the supplied abstracts.
 These selected cases illustrate how retrieval and generation errors can
 arise in the same pipeline (Appendix~\ref{app:generation-cases}).
@@ -389,17 +389,18 @@ We used graph seed 42, PiPNN beam width 32, and HNSW search width 32.
 For each disagreement, the same model received the claim and one
 retriever's top ten abstracts. Generation used greedy decoding with a
 256-token limit. We compared the answers with the exact input abstracts.
+Each query ID below identifies a scientific claim in SciFact.
 
 \paragraph{E5.}
-On claim 1049, PiPNN found an abstract describing tissue-specific defects,
-yet both answers affirmed low specificity. On claim 72, the PiPNN answer
-discussed relevant ADMP evidence but missed Chordin's role. On claim 94,
+For the claim about tissue-specific effects of ribosomal disorders (ID 1049), PiPNN found an abstract describing tissue-specific defects,
+yet both answers affirmed low specificity. For the embryonic development claim (ID 72), the PiPNN answer
+discussed relevant ADMP evidence but missed Chordin's role. For the claim about treatment of lymphatic filariasis (ID 94),
 HNSW found the judged abstract, whose supplied excerpt did not name the
 drug in the claim. Both answers nevertheless affirmed the claim.
 
 \paragraph{BGE.}
-On claim 72, HNSW ranked the judged abstract first, yet its answer missed
-the key relationship with Chordin. For claims 1191 and 821, PiPNN
+For the embryonic development claim (ID 72), HNSW ranked the judged abstract first, yet its answer missed
+the key relationship with Chordin. For the claims about DNA database growth (ID 1191) and identifying transcription start sites (ID 821), PiPNN
 retrieved the judged abstracts, but their text did not establish the
 specific claims that the generated answers affirmed.
 

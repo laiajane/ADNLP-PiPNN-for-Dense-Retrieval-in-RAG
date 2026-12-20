@@ -14,6 +14,7 @@
 \IfFileExists{pipnn_section.tex}{\loadappendixpackages}{%
   \IfFileExists{hnsw_section.tex}{\loadappendixpackages}{}}
 \captionsetup[figure]{labelfont=bf}
+\captionsetup[table]{labelfont=bf}
 
 
 % Visible draft markers. Resolve every TODO before the final submission.
@@ -39,7 +40,7 @@
 \raggedbottom
 
 \begin{abstract}
-We compare PiPNN and HNSW for dense retrieval with E5 and BGE embeddings on SciFact and nested MS MARCO samples of 100K, 500K, and 1M passages. We measure relevance against dataset judgments and nearest-neighbor recall against exact search. Both methods exceeded 95\% mean nearest-neighbor recall on the held-out queries at every size. On MS MARCO, their mean relevance recall differed by at most 1.37 percentage points. At 1M passages, GPU PiPNN built its index about 14 times faster than two-thread CPU HNSW, while HNSW had lower single-query latency in validation.
+We study whether PiPNN can reduce index construction time while preserving retrieval quality as passage collections grow. We compare PiPNN and HNSW with E5 and BGE embeddings on SciFact and on nested MS MARCO samples of 100K, 500K, and 1M passages. Both methods recovered more than 95\% of exact search’s top ten passages on average at every tested size. On MS MARCO, their mean relevance recall differed by at most 1.37 percentage points. At 1M passages, GPU PiPNN built its indexes about 14 times faster than two-thread CPU HNSW, while HNSW answered individual queries faster in validation. A small SciFact case study also showed that language model answers could misinterpret relevant evidence even when it was retrieved.
 
 \end{abstract}
 
@@ -139,7 +140,6 @@ MS MARCO used an RTX 2070 at 100K and an A30 at 500K and 1M. Table~\ref{tab:swee
 Table~\ref{tab:quality} reports the final SciFact test results. All six model/seed runs completed, used the same 300 test claims, and retained the corpus vectors used during validation. An independent audit reproduced every saved relevance recall and nDCG score from official test judgments, and ANN recall from the saved exact-neighbor IDs. The test claims were disjoint from the 809 validation claims.
 
 \begin{table*}[t]
-\captionsetup{labelfont=bf}
 \centering
 \small
 \setlength{\tabcolsep}{4pt}
@@ -176,7 +176,6 @@ PiPNN recorded shorter mean construction times in the three test runs, at 0.704 
 
 \subsection{Scalability and Efficiency}
 \begin{table*}[t]
-\captionsetup{labelfont=bf}
 \centering
 \small
 \begin{tabular}{llrrr}
@@ -205,9 +204,10 @@ HNSW had lower single-query latency at every selected validation setting (Table~
 For each embedder, three of the 300 SciFact test claims had a judged-relevant
 abstract in the top ten from only one retriever. The two sets shared one claim,
 giving five distinct claims and twelve responses from SmolLM2-1.7B-Instruct.
-For the claim about embryonic development (SciFact query ID 72),
-PiPNN retrieved the judged abstract with E5, while HNSW retrieved it with BGE. Receiving that abstract did not ensure
-that the model explained how Chordin inhibits ADMP signaling. The case review also exposed
+One claim concerned whether ADMP and Chordin act as an activator--inhibitor
+pair during embryonic development. PiPNN retrieved the judged abstract with E5,
+while HNSW retrieved it with BGE. Receiving that abstract did not ensure
+that the model explained the role of Chordin. The case review also exposed
 answers whose main claims were unsupported by the supplied abstracts.
 These selected cases illustrate how retrieval and generation errors can
 arise in the same pipeline (Appendix~\ref{app:generation-cases}).
@@ -243,13 +243,12 @@ Both methods averaged above 95\% exact-neighbor recall at every tested size, and
 \end{itemize}
 
 \section{Usage of Chatbots}
-Following the course requirements and the ACL 2023 policy,\footnote{\url{https://2023.aclweb.org/blog/ACL-2023-policy/}} the statements below describe assistance documented during preparation of this draft. \todo{All authors must review and complete the disclosure for their own work before submission.}
+The statements below describe assistance documented during preparation of this draft.
 
 \paragraph{Language assistance.} ChatGPT/Codex assisted with explaining technical concepts and editing proposal and report wording.
-\paragraph{Short-form input assistance.} \todo{Each author should state whether code completion or other short-form assistance was used.}
-\paragraph{Literature search.} ChatGPT/Codex assisted with identifying papers, dataset resources, and citation metadata. \todo{Authors should read and verify the cited material.}
+\paragraph{Literature search.} ChatGPT/Codex assisted with identifying papers, dataset resources, and citation metadata.
 \paragraph{Low-novelty text.} ChatGPT/Codex drafted descriptions of the retrieval pipeline, datasets, and metrics, and helped summarize results. It also assisted with the qualitative comparison of generated responses against their supplied abstracts.
-\paragraph{Code assistance.} ChatGPT/Codex/Claude generated and revised HPC scripts, sampling and validation code, regression tests, documentation and the transfer from previously implemented PiPNN in C++ by Iván Sánchez Gala to python using GPU. \todo{All authors should disclose additional code assistance and confirm how correctness was checked.}
+\paragraph{Code assistance.} ChatGPT/Codex/Claude generated and revised HPC scripts, sampling and validation code, regression tests, documentation and the transfer from previously implemented PiPNN in C++ by Iván Sánchez Gala to python using GPU.
 
 \section{Reproducibility Details}
 SciFact test jobs use \path{jobs/test_scifact.job} and frozen settings in \path{configs/scifact_test_settings.json}. Test runs, audited aggregates, and validation sweeps are stored in the repository's results directory. The scripts \path{scripts/summarize_scifact_tests.py} and \path{scripts/plot_scifact_sweep.py} reproduce the metric audit and validation figure. Run manifests preserve complete query IDs, configuration, input hashes, and environment versions. The larger MS MARCO test manifests are stored under \path{results/msmarco_test/232816} and \path{results/msmarco_test/232951}. The paired response outputs are in \path{results/scifact_llm/}.
@@ -268,7 +267,6 @@ The SciFact tuning curves are shown in Figure~\ref{fig:scifact-sweep}.
 \end{figure*}
 
 \begin{table*}[t]
-\captionsetup{labelfont=bf}
 \centering
 \small
 \setlength{\tabcolsep}{4pt}
@@ -290,7 +288,6 @@ BGE & PiPNN & $97.68 \pm 0.12$ & $95.38 \pm 0.26$ & $0.86780 \pm 0.00215$ & $10.
 \end{table*}
 
 \begin{table*}[t]
-\captionsetup{labelfont=bf}
 \centering\small
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{llrrrr}
@@ -311,7 +308,6 @@ BGE & PiPNN & $95.98 \pm 0.26$ & $88.88 \pm 0.29$ & $0.77120 \pm 0.00186$ & $41.
 \end{table*}
 
 \begin{table*}[t]
-\captionsetup{labelfont=bf}
 \centering\small
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{llrrrr}
@@ -332,7 +328,6 @@ BGE & PiPNN & $95.43 \pm 0.27$ & $84.67 \pm 0.23$ & $0.69606 \pm 0.00136$ & $83.
 \end{table*}
 
 \begin{table*}[t]
-\captionsetup{labelfont=bf}
 \centering
 \small
 \begin{tabular}{lllrrr}
@@ -368,7 +363,6 @@ MS MARCO 1M & BGE & HNSW & 32 & 95.44 & 0.343 \\
 At effort 32 with E5, single-seed validation ANN recall was 91.92\% for PiPNN and 92.54\% for HNSW (job 231272). Host RAM peaked at 1.34 GiB during embedding and 1.68 GiB during evaluation. The maximum sampled device memory was 3.48 GiB. Host readings cover each process, and GPU readings cover the device at one-second intervals.
 
 \begin{table*}[t]
-\captionsetup{labelfont=bf}
 \centering\small
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{lrrr}
@@ -389,18 +383,18 @@ We used graph seed 42, PiPNN beam width 32, and HNSW search width 32.
 For each disagreement, the same model received the claim and one
 retriever's top ten abstracts. Generation used greedy decoding with a
 256-token limit. We compared the answers with the exact input abstracts.
-Each query ID below identifies a scientific claim in SciFact.
 
 \paragraph{E5.}
-For the claim about tissue-specific effects of ribosomal disorders (ID 1049), PiPNN found an abstract describing tissue-specific defects,
-yet both answers affirmed low specificity. For the embryonic development claim (ID 72), the PiPNN answer
-discussed relevant ADMP evidence but missed Chordin's role. For the claim about treatment of lymphatic filariasis (ID 94),
+For the claim that ribosomopathies have little tissue-specific pathology, PiPNN found an abstract describing tissue-specific defects,
+yet both answers affirmed low specificity. For the embryonic development claim, the PiPNN answer
+discussed relevant ADMP evidence but missed Chordin's role. For the claim that albendazole is used to treat lymphatic filariasis,
 HNSW found the judged abstract, whose supplied excerpt did not name the
 drug in the claim. Both answers nevertheless affirmed the claim.
 
 \paragraph{BGE.}
-For the embryonic development claim (ID 72), HNSW ranked the judged abstract first, yet its answer missed
-the key relationship with Chordin. For the claims about DNA database growth (ID 1191) and identifying transcription start sites (ID 821), PiPNN
+For the embryonic development claim, HNSW ranked the judged abstract first, yet its answer missed
+the key relationship with Chordin. For the claims that public DNA data double every ten years and that
+N-terminal cleavage makes transcription start sites harder to identify, PiPNN
 retrieved the judged abstracts, but their text did not establish the
 specific claims that the generated answers affirmed.
 

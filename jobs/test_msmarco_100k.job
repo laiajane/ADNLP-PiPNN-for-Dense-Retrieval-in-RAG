@@ -1,0 +1,123 @@
+#!/bin/bash
+#SBATCH --job-name=msmarco-test
+#SBATCH --partition=scavenge
+#SBATCH --nodelist=desktop6
+#SBATCH --gres=gpu:rtx2070:1
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=2
+#SBATCH --mem=16G
+#SBATCH --time=01:00:00
+#SBATCH --array=0-5%1
+#SBATCH --output=logs/msmarco-test-%A_%a.out
+
+set -euo pipefail
+export TMPDIR="$HOME/tmp"
+export TMP_DIR="$TMPDIR"
+export TMP="$TMPDIR"
+export TEMP="$TMPDIR"
+export OMP_NUM_THREADS="$SLURM_CPUS_PER_TASK"
+export MKL_NUM_THREADS="$SLURM_CPUS_PER_TASK"
+export OPENBLAS_NUM_THREADS="$SLURM_CPUS_PER_TASK"
+export TOKENIZERS_PARALLELISM=false
+export HF_HOME="$HOME/adnlp/cache/huggingface"
+mkdir -p "$TMPDIR" "$HF_HOME"
+cd "${SLURM_SUBMIT_DIR:?Submit from the project root}"
+module load Anaconda3/2024.02-1
+source .venv-gpu/bin/activate
+python -m pip check
+python -m unittest discover -s scripts -p 'test_retrieval_metrics.py' -v
+nvidia-smi
+
+# Run one model and graph seed per task. Search settings are frozen from job 231273.
+python -u - <<'PYTHON'
+import hashlib
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+validation = Path(
+    "results/msmarco_sweep/msmarco-100000-validation-ef3f760435cc40f3b0e66786773e348c"
+)
+settings = {"e5": (64, 64), "bge": (64, 32)}
+seeds = (42, 43, 44)
+task = int(os.environ["SLURM_ARRAY_TASK_ID"])
+model = ("e5", "bge")[task // len(seeds)]
+seed = seeds[task % len(seeds)]
+beam, ef = settings[model]
+
+if json.loads((validation / "completed.json").read_text())["status"] != "completed":
+    raise ValueError("Validation sweep must be complete")
+
+manifests = {
+    key: json.loads((validation / key / "manifest.json").read_text())
+    for key in settings
+}
+test_ids = manifests[model]["held_out_query_ids"]
+for key, manifest in manifests.items():
+    validation_ids = set(manifest["query_ids"])
+    if (
+        manifest["status"] != "completed"
+        or manifest["dataset"] != "msmarco"
+        or manifest["corpus_size"] != 100000
+        or len(validation_ids) != 500
+        or len(test_ids) != 1000
+        or len(set(test_ids)) != 1000
+        or manifest["held_out_query_ids"] != test_ids
+        or validation_ids.intersection(test_ids)
+    ):
+        raise ValueError(f"Unexpected validation/test split for {key}")
+
+selection = json.loads((validation / model / "selected_settings.json").read_text())
+if selection["model"] != model or selection["ann_recall_target"] != 0.95:
+    raise ValueError("Unexpected validation selection protocol")
+for method, effort in (("PiPNN", beam), ("HNSW", ef)):
+    chosen = selection["selected"][method]
+    if chosen is None or chosen["effort"] != effort or chosen["ann_recall"] < 0.95:
+        raise ValueError(f"Frozen setting does not match validation for {model}/{method}")
+
+manifest = manifests[model]
+for name, expected in manifest["source_sha256"].items():
+    with (Path("scripts") / name).open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != expected:
+            raise ValueError(f"Source changed since validation: {name}")
+
+sample = Path("data/msmarco/samples/100000")
+corpus = Path(f"embeddings/msmarco_100000_{model}.npy")
+corpus_ids = corpus.with_name(corpus.stem + "_ids.json")
+queries = sample / "queries.tsv"
+qrels = sample / "qrels.tsv"
+for path in (corpus, corpus_ids, queries, qrels):
+    with path.open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != manifest["input_sha256"][str(path)]:
+            raise ValueError(f"Input changed since validation: {path}")
+
+output = (
+    Path("results/msmarco_test")
+    / os.environ["SLURM_ARRAY_JOB_ID"]
+    / f"{model}-seed-{seed}"
+)
+output.mkdir(parents=True, exist_ok=True)
+ids_path = output / "test_query_ids.txt"
+ids_path.write_text("".join(f"{qid}\n" for qid in test_ids))
+print(f"Testing {model} with graph seed {seed}, PiPNN beam {beam}, HNSW ef {ef}")
+print(f"Confirmed 1,000 held-out queries shared by both models. Output: {output}")
+
+subprocess.run(
+    [
+        sys.executable, "-u", "scripts/evaluate_scifact.py",
+        "--dataset", "msmarco", "--model", model, "--split", "test",
+        "--corpus-embeddings", str(corpus),
+        "--queries", str(queries), "--qrels", str(qrels),
+        "--query-ids", str(ids_path),
+        "--seed", str(seed), "--beam-width", str(beam), "--ef", str(ef),
+        "--M", "32", "--ef-construction", "200", "--k", "10",
+        "--device", "cuda", "--threads", os.environ["SLURM_CPUS_PER_TASK"],
+        "--output-dir", str(output),
+    ],
+    check=True,
+)
+print(f"Final MS MARCO 100K test task completed: {model}, seed {seed}")
+PYTHON

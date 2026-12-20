@@ -1,0 +1,51 @@
+No broken requirements found.
+test_duplicate_results_are_rejected (test_retrieval_metrics.RetrievalMetricsTests.test_duplicate_results_are_rejected) ... ok
+test_empty_and_unjudged_evaluations_are_rejected (test_retrieval_metrics.RetrievalMetricsTests.test_empty_and_unjudged_evaluations_are_rejected) ... ok
+test_empty_results_score_zero (test_retrieval_metrics.RetrievalMetricsTests.test_empty_results_score_zero) ... ok
+test_invalid_row_ids_are_rejected (test_retrieval_metrics.RetrievalMetricsTests.test_invalid_row_ids_are_rejected) ... ok
+test_missing_queries_are_rejected (test_retrieval_metrics.RetrievalMetricsTests.test_missing_queries_are_rejected) ... ok
+test_perfect_and_missed_retrieval (test_retrieval_metrics.RetrievalMetricsTests.test_perfect_and_missed_retrieval) ... ok
+test_rank_discount_and_macro_average (test_retrieval_metrics.RetrievalMetricsTests.test_rank_discount_and_macro_average) ... ok
+test_recall_denominator_is_all_relevant_documents (test_retrieval_metrics.RetrievalMetricsTests.test_recall_denominator_is_all_relevant_documents) ... ok
+test_selection_rejects_fast_but_inaccurate_setting (test_retrieval_metrics.RetrievalMetricsTests.test_selection_rejects_fast_but_inaccurate_setting) ... ok
+test_selection_uses_latency_and_stable_tie_break (test_retrieval_metrics.RetrievalMetricsTests.test_selection_uses_latency_and_stable_tie_break) ... ok
+test_unreachable_target_is_reported_without_selection (test_retrieval_metrics.RetrievalMetricsTests.test_unreachable_target_is_reported_without_selection) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.001s
+
+OK
+Sat Dec 19 13:55:22 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 560.35.03              Driver Version: 560.35.03      CUDA Version: 12.6     |
+|-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA A30                     On  |   00000000:21:00.0 Off |                    0 |
+| N/A   26C    P0             29W /  165W |       1MiB /  24576MiB |      0%      Default |
+|                                         |                        |             Disabled |
++-----------------------------------------+------------------------+----------------------+
+                                                                                         
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI        PID   Type   Process name                              GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+Testing bge with graph seed 42, PiPNN beam 64, HNSW ef 32
+Confirmed 1,000 held-out queries shared by both models. Output: results/msmarco_test/232816/bge-seed-42
+Computing exact top-k reference
+Building PiPNN
+[PiPNN] replica 0: 88963 leaves, partitioning 6.4s
+[PiPNN] replica 0: leaf-building + HashPrune 3.6s
+[PiPNN] final prune 9.5s
+[PiPNN] back-edge pass 24.3s
+[PiPNN] build total 43.9s | mean degree 42.00
+PiPNN: {'relevance_recall': 0.8871666666666668, 'ndcg': 0.7704570509542265, 'ann_recall': 0.9572999999999979}
+Building HNSW
+HNSW: {'relevance_recall': 0.8836666666666667, 'ndcg': 0.7672812897346709, 'ann_recall': 0.9552999999999977}
+Evaluation completed successfully. Results: results/msmarco_test/232816/bge-seed-42/msmarco-bge-test-085bda1bffb54e779baf7641ce837922
+Final MS MARCO 500K test task completed: bge, seed 42

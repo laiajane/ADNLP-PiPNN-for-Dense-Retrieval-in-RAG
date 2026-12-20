@@ -1,0 +1,31 @@
+#!/bin/bash
+#SBATCH --job-name=adnlp-eval-setup
+#SBATCH --partition=scavenge
+#SBATCH --nodelist=desktop6
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=1
+#SBATCH --mem=4G
+#SBATCH --time=00:30:00
+#SBATCH --output=logs/eval-setup-%j.out
+
+set -euo pipefail
+export TMPDIR="$HOME/tmp"
+export TMP_DIR="$TMPDIR"
+export TMP="$TMPDIR"
+export TEMP="$TMPDIR"
+export OMP_NUM_THREADS=1
+export MKL_NUM_THREADS=1
+export OPENBLAS_NUM_THREADS=1
+mkdir -p "$TMPDIR"
+cd "${SLURM_SUBMIT_DIR:?Submit from the project root}"
+module load Anaconda3/2024.02-1
+source .venv-gpu/bin/activate
+# The environment already contains torch and Sentence Transformers.
+command -v g++
+python -m pip install hnswlib==0.8.0
+python -m pip check
+python -m unittest discover -s scripts -p 'test_retrieval_metrics.py' -v
+python -c 'import hnswlib; print("HNSW import succeeded.")'
+python -m pip freeze > requirements-hpc-evaluation.txt
+echo "Evaluation setup completed successfully."

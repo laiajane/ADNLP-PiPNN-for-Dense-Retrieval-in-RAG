@@ -1,0 +1,30 @@
+{
+  "validation_run": "results/search_sweep/scifact-validation-c24d4a0dd7bf4071a019f2e78ad4f2b0",
+  "selection_rule": "Lowest mean single-query latency among validation settings with ANN recall@10 >= 0.95",
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "expected_test_queries": 300,
+  "models": {
+    "e5": {
+      "beam_width": 32,
+      "ef": 32,
+      "M": 32,
+      "ef_construction": 200,
+      "k": 10,
+      "validation_manifest_sha256": "1f7eb1aed02a7b755455eef84077426f8615e920964a50d14df2a40002d8dffd",
+      "selected_settings_sha256": "7a9ef777118debcdc11e41b7c63217398d971524905c5efa32c0d67b518eeba1"
+    },
+    "bge": {
+      "beam_width": 32,
+      "ef": 32,
+      "M": 32,
+      "ef_construction": 200,
+      "k": 10,
+      "validation_manifest_sha256": "d002684b879ee419aa2a62638abd7f087c9dd942d42134ced6e52f8de63e9360",
+      "selected_settings_sha256": "f84a6b7041ea38d85f9aaa4a16155f65ca905f11ce879247b0e717e8c9ba9e93"
+    }
+  }
+}

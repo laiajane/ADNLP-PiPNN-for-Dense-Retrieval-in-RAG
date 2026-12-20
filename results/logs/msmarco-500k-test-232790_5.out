@@ -1,0 +1,46 @@
+No broken requirements found.
+test_duplicate_results_are_rejected (test_retrieval_metrics.RetrievalMetricsTests.test_duplicate_results_are_rejected) ... ok
+test_empty_and_unjudged_evaluations_are_rejected (test_retrieval_metrics.RetrievalMetricsTests.test_empty_and_unjudged_evaluations_are_rejected) ... ok
+test_empty_results_score_zero (test_retrieval_metrics.RetrievalMetricsTests.test_empty_results_score_zero) ... ok
+test_invalid_row_ids_are_rejected (test_retrieval_metrics.RetrievalMetricsTests.test_invalid_row_ids_are_rejected) ... ok
+test_missing_queries_are_rejected (test_retrieval_metrics.RetrievalMetricsTests.test_missing_queries_are_rejected) ... ok
+test_perfect_and_missed_retrieval (test_retrieval_metrics.RetrievalMetricsTests.test_perfect_and_missed_retrieval) ... ok
+test_rank_discount_and_macro_average (test_retrieval_metrics.RetrievalMetricsTests.test_rank_discount_and_macro_average) ... ok
+test_recall_denominator_is_all_relevant_documents (test_retrieval_metrics.RetrievalMetricsTests.test_recall_denominator_is_all_relevant_documents) ... ok
+test_selection_rejects_fast_but_inaccurate_setting (test_retrieval_metrics.RetrievalMetricsTests.test_selection_rejects_fast_but_inaccurate_setting) ... ok
+test_selection_uses_latency_and_stable_tie_break (test_retrieval_metrics.RetrievalMetricsTests.test_selection_uses_latency_and_stable_tie_break) ... ok
+test_unreachable_target_is_reported_without_selection (test_retrieval_metrics.RetrievalMetricsTests.test_unreachable_target_is_reported_without_selection) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.001s
+
+OK
+Sat Dec 19 10:29:41 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 560.35.03              Driver Version: 560.35.03      CUDA Version: 12.6     |
+|-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA A30                     On  |   00000000:21:00.0 Off |                    0 |
+| N/A   26C    P0             29W /  165W |       1MiB /  24576MiB |      0%      Default |
+|                                         |                        |             Disabled |
++-----------------------------------------+------------------------+----------------------+
+                                                                                         
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI        PID   Type   Process name                              GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+Traceback (most recent call last):
+  File "<stdin>", line 18, in <module>
+  File "/opt/itu/easybuild/software/Anaconda3/2024.02-1/lib/python3.11/pathlib.py", line 1058, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/itu/easybuild/software/Anaconda3/2024.02-1/lib/python3.11/pathlib.py", line 1044, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'results/msmarco_sweep/msmarco-500000-validation-dc02e8b65a0c4df2b15379236645bfa7/completed.json'

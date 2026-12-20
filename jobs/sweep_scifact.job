@@ -1,0 +1,30 @@
+#!/bin/bash
+#SBATCH --job-name=scifact-sweep
+#SBATCH --partition=scavenge
+#SBATCH --nodelist=desktop6
+#SBATCH --gres=gpu:rtx2070:1
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=2
+#SBATCH --mem=16G
+#SBATCH --time=02:00:00
+#SBATCH --output=logs/scifact-sweep-%j.out
+
+set -euo pipefail
+export TMPDIR="$HOME/tmp"
+export TMP_DIR="$TMPDIR"
+export TMP="$TMPDIR"
+export TEMP="$TMPDIR"
+export OMP_NUM_THREADS="$SLURM_CPUS_PER_TASK"
+export MKL_NUM_THREADS="$SLURM_CPUS_PER_TASK"
+export OPENBLAS_NUM_THREADS="$SLURM_CPUS_PER_TASK"
+export TOKENIZERS_PARALLELISM=false
+export HF_HOME="$HOME/adnlp/cache/huggingface"
+mkdir -p "$TMPDIR" "$HF_HOME"
+cd "${SLURM_SUBMIT_DIR:?Submit from the project root}"
+module load Anaconda3/2024.02-1
+source .venv-gpu/bin/activate
+python -m pip check
+python -m unittest discover -s scripts -p 'test_retrieval_metrics.py' -v
+nvidia-smi
+python -u scripts/sweep_scifact.py --threads "$SLURM_CPUS_PER_TASK" "$@"

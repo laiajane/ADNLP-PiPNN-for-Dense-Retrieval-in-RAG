@@ -1,0 +1,88 @@
+#!/bin/bash
+#SBATCH --job-name=msmarco-500k-val
+#SBATCH --partition=scavenge
+#SBATCH --nodelist=desktop6
+#SBATCH --gres=gpu:rtx2070:1
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=2
+#SBATCH --mem=16G
+#SBATCH --time=04:00:00
+#SBATCH --output=logs/msmarco-500k-sweep-%j.out
+
+set -euo pipefail
+export TMPDIR="$HOME/tmp"
+export TMP_DIR="$TMPDIR"
+export TMP="$TMPDIR"
+export TEMP="$TMPDIR"
+export OMP_NUM_THREADS="$SLURM_CPUS_PER_TASK"
+export MKL_NUM_THREADS="$SLURM_CPUS_PER_TASK"
+export OPENBLAS_NUM_THREADS="$SLURM_CPUS_PER_TASK"
+export TOKENIZERS_PARALLELISM=false
+export HF_HOME="$HOME/adnlp/cache/huggingface"
+mkdir -p "$TMPDIR" "$HF_HOME"
+cd "${SLURM_SUBMIT_DIR:?Submit from the project root}"
+module load Anaconda3/2024.02-1
+source .venv-gpu/bin/activate
+
+python -m pip check
+python -m unittest discover -s scripts -p 'test_retrieval_metrics.py' -v
+python -c 'import hnswlib, torch; assert torch.cuda.is_available(), "CUDA GPU unavailable"'
+test -x /usr/bin/time
+hostname
+nvidia-smi
+
+size=500000
+sample="data/msmarco/samples/$size"
+reference="data/msmarco/samples/100000"
+test -s "$sample/collection.tsv"
+for input in queries.tsv qrels.tsv; do
+    if ! cmp -s "$reference/$input" "$sample/$input"; then
+        echo "Expected identical 100K and 500K question/judgment files: $input" >&2
+        exit 1
+    fi
+done
+echo "Confirmed the same question pool and judgments as the 100K experiment."
+resources="results/msmarco_sweep/resources/$SLURM_JOB_ID"
+mkdir -p embeddings "$resources"
+nvidia-smi --query-gpu=timestamp,index,memory.used,utilization.gpu \
+    --format=csv -l 1 > "$resources/gpu_samples.csv" &
+gpu_monitor_pid=$!
+trap 'kill "$gpu_monitor_pid" 2>/dev/null || true' EXIT
+
+# Prepare each embedder in a separate process, freeing model GPU memory afterwards.
+for model in e5 bge; do
+    corpus="embeddings/msmarco_${size}_${model}.npy"
+    ids="embeddings/msmarco_${size}_${model}_ids.json"
+    exec 9>"embeddings/msmarco_${size}_${model}.lock"
+    flock -n 9 || { echo "Another job is using $corpus"; exit 1; }
+    if [[ -f "$corpus" && -f "$ids" ]]; then
+        echo "Reusing $corpus (row IDs and dimensions are checked by the sweep)."
+    else
+        staging="embeddings/msmarco_${size}_${model}_partial_$SLURM_JOB_ID"
+        mkdir -p "$staging"
+        /usr/bin/time -v -o "$resources/embedding_${model}_resources.txt" \
+            python -u scripts/embed_corpus.py \
+            --input "$sample/collection.tsv" --output "$staging/corpus.npy" \
+            --kind corpus --model "$model" --batch-size 32 --device cuda
+        mv "$staging/corpus_ids.json" "$ids"
+        mv "$staging/corpus.npy" "$corpus"
+    fi
+    flock -u 9
+    exec 9>&-
+done
+
+# The grid includes all four 100K selections (PiPNN 64 for both models,
+# HNSW 64 for E5 and 32 for BGE). The sweep records their 500K performance
+# and selects the fastest eligible effort separately per method and model.
+echo "Sweeping 500K validation settings: 32, 64, 128, 256."
+/usr/bin/time -v -o "$resources/sweep_resources.txt" \
+    python -u scripts/sweep_msmarco.py \
+    --size "$size" --models e5 bge --efforts 32 64 128 256 \
+    --target 0.95 --k 10 --repeats 3 --seed 42 --query-seed 42 \
+    --validation-size 500 --test-size 1000 \
+    --device cuda --threads "$SLURM_CPUS_PER_TASK" \
+    --output-dir results/msmarco_sweep
+
+echo "MS MARCO 500K validation sweep completed. Resources: $resources"
+echo "CPU RAM is whole-process peak; GPU readings are device-wide 1-second samples."

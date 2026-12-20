@@ -1,0 +1,49 @@
+#!/bin/bash
+#SBATCH --job-name=scifact-eval
+#SBATCH --partition=scavenge
+#SBATCH --nodelist=desktop6
+#SBATCH --gres=gpu:rtx2070:1
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=2
+#SBATCH --mem=16G
+#SBATCH --time=01:00:00
+#SBATCH --output=logs/scifact-eval-%j.out
+
+set -euo pipefail
+export TMPDIR="$HOME/tmp"
+export TMP_DIR="$TMPDIR"
+export TMP="$TMPDIR"
+export TEMP="$TMPDIR"
+export OMP_NUM_THREADS="$SLURM_CPUS_PER_TASK"
+export MKL_NUM_THREADS="$SLURM_CPUS_PER_TASK"
+export OPENBLAS_NUM_THREADS="$SLURM_CPUS_PER_TASK"
+export TOKENIZERS_PARALLELISM=false
+export HF_HOME="$HOME/adnlp/cache/huggingface"
+mkdir -p "$TMPDIR" "$HF_HOME"
+cd "${SLURM_SUBMIT_DIR:?Submit from the project root}"
+module load Anaconda3/2024.02-1
+source .venv-gpu/bin/activate
+
+model="${1:-e5}"
+if [[ $# -gt 0 ]]; then shift; fi
+split="${1:-validation}"
+if [[ $# -gt 0 ]]; then shift; fi
+case "$model" in e5|bge) ;; *) echo "Model must be e5 or bge"; exit 2 ;; esac
+case "$split" in validation|test) ;; *) echo "Split must be validation or test"; exit 2 ;; esac
+
+python -m unittest discover -s scripts -p 'test_retrieval_metrics.py' -v
+python -m pip check
+python -c 'import hnswlib, torch; assert torch.cuda.is_available(), "CUDA GPU unavailable"'
+nvidia-smi
+# Each model writes its corpus embeddings once; query vectors are made by the evaluator.
+# Submit one job per model at a time to avoid concurrent writes to the same embedding files.
+if [[ ! -f "data/scifact/corpus_${model}.npy" ]]; then
+    python -u scripts/embed_corpus.py \
+        --input data/scifact/corpus.jsonl \
+        --output "data/scifact/corpus_${model}.npy" \
+        --kind corpus --model "$model" --batch-size 32 --device cuda
+fi
+python -u scripts/evaluate_scifact.py \
+    --model "$model" --dataset scifact --split "$split" \
+    --device cuda --threads "$SLURM_CPUS_PER_TASK" "$@"
